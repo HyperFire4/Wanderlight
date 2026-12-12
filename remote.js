@@ -1,7 +1,11 @@
 /* Phone controller (via PeerJS) and gamepad support for the game screen */
 import Peer from 'peerjs';
 /* optional self-hosted PeerJS server for development: ?peerhost=localhost:9000 */
-function peerOpts(){const h=new URLSearchParams(location.search).get('peerhost');if(!h)return {debug:0};const [host,port]=h.split(':');return {debug:0,host,port:+port||443,path:'/',secure:location.protocol==='https:'}}
+function peerOpts(ice){const o={debug:0};if(ice)o.config={iceServers:ice};const h=new URLSearchParams(location.search).get('peerhost');if(!h)return o;const [host,port]=h.split(':');return {...o,host,port:+port||443,path:'/',secure:location.protocol==='https:'}}
+/* ICE servers (STUN, plus TURN when configured on the server) so direct links work across networks */
+async function getIce(){try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),2500);
+  const r=await fetch('./api/turn',{signal:ctl.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)return null;const j=await r.json();return Array.isArray(j.iceServers)?j.iceServers:null}catch(e){return null}}
+
 import QRCode from 'qrcode';
 import {openRelay} from './relay.js';
 import {$,clamp} from './util.js';
@@ -27,7 +31,8 @@ export function buzz(ms=60){out({t:'buzz',ms})}
 const resume=()=>{try{if(ac&&ac.state==='suspended')ac.resume()}catch(e){}};
 addEventListener('pointerdown',resume);addEventListener('keydown',resume);
 
-function onData(d){if(!d||typeof d!=='object')return;
+function onData(d,via){if(!d||typeof d!=='object')return;
+  if(d.t==='ping'){const m={t:'pong',ts:d.ts};if(via==='r')relay&&relay.send(m);else try{conn&&conn.open&&conn.send(m)}catch(e){}return}
   if(d.t==='join'){relay&&relay.send({t:'hello',started});if(!(conn&&conn.open)){setStatus('Phone connected (via relay)',true);toast('Phone controller connected')}return}
   if(d.t==='in'){remote.mx=clamp(+d.mx||0,-1,1);remote.mz=clamp(+d.mz||0,-1,1);remote.run=!!d.run;remote.up=!!d.up;remote.down=!!d.down;
     if(d.lx||d.ly)look(clamp(+d.lx||0,-400,400),clamp(+d.ly||0,-400,400));merge()}
@@ -43,18 +48,20 @@ export function initRemote(){
   const ok=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
   if(!ok||!window.RTCPeerConnection){box.style.display='none';const hb=$('phoneBtn');if(hb)hb.style.display='none';return}
   code=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
-  try{peer=new Peer('wanderlight-'+code,peerOpts())}catch(e){box.style.display='none';return}
+
   const url=new URL('controller.html',location.href);url.search=location.search;url.hash=code;
   $('padCode').textContent=code.toUpperCase();$('padLink').textContent=url.host+url.pathname;
   for(const id of ['padQR','padQR2'])QRCode.toCanvas($(id),url.toString(),{width:148,margin:1,color:{dark:'#2a2547',light:'#fff7ec'}}).catch(()=>{});
   setStatus('Waiting for phone…');
-  relay=openRelay(code,'h',d=>{relayLast=performance.now();if(!(conn&&conn.open))onData(d)});
+  relay=openRelay(code,'h',d=>{relayLast=performance.now();if(!(conn&&conn.open)||d.t==='ping')onData(d,'r')});
+  getIce().then(ice=>{try{peer=new Peer('wanderlight-'+code,peerOpts(ice))}catch(e){return}
   peer.on('error',e=>{if(e&&e.type==='unavailable-id')setStatus('Code clash, reload the page')});
   peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>{c.send({t:'busy'});setTimeout(()=>c.close(),300)});return}
     conn=c;c.on('open',()=>{setStatus('Phone connected',true);toast('Phone controller connected');c.send({t:'hello',started})});
     c.on('data',onData);
     c.on('close',()=>{conn=null;Object.assign(remote,{mx:0,mz:0,run:false,up:false,down:false});merge();setStatus('Phone disconnected — scan again to reconnect');toast('Phone controller disconnected')})});
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  });
   const hb=$('phoneBtn');if(hb)hb.onclick=()=>$('padPanel').classList.toggle('open');
   const cl=$('padClose');if(cl)cl.onclick=()=>$('padPanel').classList.remove('open');
 }

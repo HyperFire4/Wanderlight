@@ -2,7 +2,11 @@
 import Peer from 'peerjs';
 import {openRelay} from './relay.js';
 /* optional self-hosted PeerJS server for development: ?peerhost=localhost:9000 */
-function peerOpts(){const h=new URLSearchParams(location.search).get('peerhost');if(!h)return {debug:0};const [host,port]=h.split(':');return {debug:0,host,port:+port||443,path:'/',secure:location.protocol==='https:'}}
+function peerOpts(ice){const o={debug:0};if(ice)o.config={iceServers:ice};const h=new URLSearchParams(location.search).get('peerhost');if(!h)return o;const [host,port]=h.split(':');return {...o,host,port:+port||443,path:'/',secure:location.protocol==='https:'}}
+/* ICE servers (STUN, plus TURN when configured on the server) so direct links work across networks */
+async function getIce(){try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),2500);
+  const r=await fetch('./api/turn',{signal:ctl.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)return null;const j=await r.json();return Array.isArray(j.iceServers)?j.iceServers:null}catch(e){return null}}
+
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let peer=null,conn=null,relay=null,linked=false,lookX=0,lookY=0,tilt=false,wake=null,joinT=null;
@@ -10,12 +14,13 @@ const st={mx:0,mz:0,run:false,up:false,down:false};
 
 function setConn(ok){$('dot').classList.toggle('ok',ok)}
 function send(m){try{if(conn&&conn.open)conn.send(m);else if(relay)relay.send(m)}catch(e){}}
-function onMsg(d){if(!d)return;if(d.t==='hello'){link()}if(d.t==='buzz'&&navigator.vibrate)navigator.vibrate(clamp(d.ms||60,10,400));
+function onMsg(d){if(!d)return;if(d.t==='pong'){const ms=Math.round(performance.now()-d.ts);showLat(ms);return}if(d.t==='hello'){link()}if(d.t==='buzz'&&navigator.vibrate)navigator.vibrate(clamp(d.ms||60,10,400));
   if(d.t==='hello')$('startBar').classList.toggle('hide',!!d.started);if(d.t==='started')$('startBar').classList.add('hide');
   if(d.t==='busy'){$('err').textContent='Another phone is already connected to this game';$('gate').classList.remove('hide')}}
 function link(){if(linked)return;linked=true;setConn(true);$('gate').classList.add('hide');keepAwake()}
+let curCode='';
 function connect(code){
-  code=(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  code=(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');curCode=code;goFull();
   if(code.length!==6){$('err').textContent='Enter the 6-letter code from the game screen';return}
   $('err').textContent='Connecting…';$('bConnect').disabled=true;linked=false;
   try{if(peer)peer.destroy()}catch(e){}try{if(relay)relay.close()}catch(e){}clearInterval(joinT);
@@ -23,12 +28,13 @@ function connect(code){
   relay=openRelay(code,'c',onMsg);
   joinT=setInterval(()=>{if(relay.ready&&!(conn&&conn.open))relay.send({t:'join'});if(linked&&!(conn&&conn.open))clearInterval(joinT)},1200);
   setTimeout(()=>{if(!linked){$('err').textContent='Could not reach the game. Check the code on the game screen and that both devices are online.';$('bConnect').disabled=false}},15000);
-  peer=new Peer(peerOpts());
+  getIce().then(ice=>{if(!linked&&code!==curCode)return;
+  peer=new Peer(peerOpts(ice));
   peer.on('open',()=>{conn=peer.connect('wanderlight-'+code,{reliable:true,serialization:'json'});
     conn.on('open',()=>link());
     conn.on('data',onMsg);
     conn.on('close',()=>{conn=null})});
-  peer.on('error',()=>{});
+  peer.on('error',()=>{})});
 }
 async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&conn&&conn.open)keepAwake()});
@@ -66,7 +72,19 @@ $('bTilt').onclick=async()=>{
   tilt=!tilt;$('bTilt').classList.toggle('on',tilt);if(tilt)addEventListener('devicemotion',onMotion);else removeEventListener('devicemotion',onMotion)};
 
 /* send input ~30 times a second */
-setInterval(()=>{if(!linked)return;send({t:'in',mx:+st.mx.toFixed(3),mz:+st.mz.toFixed(3),run:st.run,up:st.up,down:st.down,lx:Math.round(lookX),ly:Math.round(lookY)});lookX=lookY=0},33);
+let lastSent='',lastAt=0;
+setInterval(()=>{if(!linked)return;const lx=Math.round(lookX),ly=Math.round(lookY);
+  const k=[st.mx.toFixed(2),st.mz.toFixed(2),st.run,st.up,st.down].join();const now=performance.now();
+  if(k!==lastSent||lx||ly||now-lastAt>250){send({t:'in',mx:+st.mx.toFixed(3),mz:+st.mz.toFixed(3),run:st.run,up:st.up,down:st.down,lx,ly});lastSent=k;lastAt=now;lookX-=lx;lookY-=ly}},16);
+setInterval(()=>{if(linked)send({t:'ping',ts:performance.now()})},1500);
+function showLat(ms){const el=$('lat');if(!el)return;const direct=conn&&conn.open;el.textContent=(direct?'Direct':'Relay')+' · '+ms+' ms';el.classList.toggle('slow',ms>120)}
+/* full screen: on Android via the Fullscreen API; on iPhone via Add to Home Screen */
+function goFull(){const el=document.documentElement;if(document.fullscreenElement||!el.requestFullscreen)return;
+  el.requestFullscreen({navigationUI:'hide'}).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}
+addEventListener('pointerdown',()=>{if(linked)goFull()},{passive:true});
+$('bFull').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(document.documentElement.requestFullscreen)goFull();else $('ios').classList.add('show')};
+document.addEventListener('fullscreenchange',()=>$('bFull').classList.toggle('on',!!document.fullscreenElement));
+$('iosClose').onclick=()=>$('ios').classList.remove('show');
 
 $('bConnect').onclick=()=>connect($('code').value);
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')connect($('code').value)});

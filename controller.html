@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#2a2547">
+<meta name="theme-color" content="#221e3d">
+<link rel="manifest" href="./controller.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wanderlight">
+<link rel="apple-touch-icon" href="./icon.svg">
 <title>Wanderlight controller</title>
 <meta name="claude:search" content="Phone controller for the Wanderlight exploration game: a thumbstick to walk and swim, a touch area or phone tilt to look around, and buttons to jump, dive, change the time of day and hide the interface.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,13 +43,16 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-s
 #startBar{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:3}
 #startBar.hide{display:none}
 #rot{display:none}
+#lat{font-size:12px;letter-spacing:.04em;opacity:.75;margin-left:8px;color:#7affc8}#lat.slow{color:#ffcf8f}
+#ios{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:min(92vw,420px);padding:14px;border-radius:14px;background:rgba(23,20,43,.95);border:1px solid var(--line);display:none;z-index:6;text-align:center}#ios.show{display:block}#ios p{margin:0 0 10px;font-size:14px}
 @media (orientation:portrait){#rot{display:block;position:fixed;left:0;right:0;top:62px;text-align:center;font-size:13px;opacity:.7}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="top">
-  <span class="title"><span id="dot"></span>WANDERLIGHT</span>
+  <span class="title"><span id="dot"></span>WANDERLIGHT <span id="lat"></span></span>
+  <button class="chip" id="bFull">Full screen</button>
   <button class="chip" id="bTime">Time</button>
   <button class="chip" id="bTilt">Tilt look</button>
   <button class="chip" id="bPhoto">Hide UI</button>
@@ -57,6 +66,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-s
   <button class="big" id="bJump">Jump</button>
 </div>
 <div id="startBar" class="hide"><button class="cta" id="bStart">Start the game</button></div>
+<div id="ios"><p>For full screen on iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open the controller from that icon.</p><button class="chip" id="iosClose">OK</button></div>
 <div id="gate">
   <div>
     <h1>WANDERLIGHT</h1>
