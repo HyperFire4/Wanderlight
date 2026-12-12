@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {C,DETAIL,rnd,vn} from '../core/util.js';
-import {GLOW,TIME,scene} from '../engine/scene.js';
-import {H} from '../world/island.js';
+import {C,DETAIL,rnd,vn} from './util.js';
+import {GLOW,TIME,scene} from './scene.js';
+import {H} from './island.js';
 
 export function merge(parts){
   const pos=[],nor=[],uv=[],col=[],c=new THREE.Color();

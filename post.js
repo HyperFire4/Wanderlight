@@ -4,7 +4,7 @@ import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import * as THREE from 'three';
 import {GLNOISE,camera,renderer,scene} from './scene.js';
-import {MOBILE} from '../core/util.js';
+import {MOBILE} from './util.js';
 
 export let composer=null,bloom=null,grade=null;
 {

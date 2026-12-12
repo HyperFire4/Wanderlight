@@ -1,4 +1,4 @@
-import {fbm,smooth,vn} from '../core/noise.js';
+import {fbm,smooth,vn} from './noise.js';
 
 export const PEAK={x:-70,z:5}, KNOLL={x:32,z:58};
 export function Hproc(x,z){

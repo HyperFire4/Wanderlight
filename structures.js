@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {hash3,rnd,smooth,vn3} from '../core/util.js';
-import {cA} from '../world/terrain.js';
-import {blob,merge} from '../nature/helpers.js';
+import {hash3,rnd,smooth,vn3} from './util.js';
+import {cA} from './terrain.js';
+import {blob,merge} from './helpers.js';
 import {cyl} from './life.js';
 
 export const Bx=(w,h,d,x,y,z,rx=0,ry=0,rz=0)=>{const g=new THREE.BoxGeometry(w,h,d);if(rx)g.rotateX(rx);if(ry)g.rotateY(ry);if(rz)g.rotateZ(rz);g.translate(x,y,z);return g};

@@ -1,16 +1,16 @@
-import {initHeightfield} from '../world/island.js';
+import {initHeightfield} from './island.js';
 import * as THREE from 'three';
-import {FLOWER,LEAF,LEAFF,PALMTEX,canvasTex,foliage,frondTex,jit,merge,plant,scatter,sway,vary} from '../nature/helpers.js';
-import {P,plan} from '../nature/plan.js';
-import {scene} from '../engine/scene.js';
-import {ISLES,isleH,terrainMesh} from '../world/terrain.js';
-import {C,DETAIL,MOBILE,fbm,rnd,status} from '../core/util.js';
-import {DIR,H,slope} from '../world/island.js';
-import {makeWater} from '../world/water.js';
-import {birchGeo,bushGeo,cypressGeo,frondGeo,mangoGeo,oakGeo,palmCrownGeo,palmTrunkGeo,pineGeo,rockGeo} from '../nature/trees.js';
-import {JET,onJetty,pathD,shadeAt} from '../world/plan.js';
-import {nearGrass} from '../nature/meadow.js';
-import {buildReef,buildRuins} from '../sea/placement.js';
+import {FLOWER,LEAF,LEAFF,PALMTEX,canvasTex,foliage,frondTex,jit,merge,plant,scatter,sway,vary} from './helpers.js';
+import {P,plan} from './natureplan.js';
+import {scene} from './scene.js';
+import {ISLES,isleH,terrainMesh} from './terrain.js';
+import {C,DETAIL,MOBILE,fbm,rnd,status} from './util.js';
+import {DIR,H,slope} from './island.js';
+import {makeWater} from './water.js';
+import {birchGeo,bushGeo,cypressGeo,frondGeo,mangoGeo,oakGeo,palmCrownGeo,palmTrunkGeo,pineGeo,rockGeo} from './trees.js';
+import {JET,onJetty,pathD,shadeAt} from './worldplan.js';
+import {nearGrass} from './meadow.js';
+import {buildReef,buildRuins} from './placement.js';
 
 export let motes,birds=[],lantern=null,lanternGlow=[];
 export const plainLeaf=(amt=.25)=>({mat:sway(new THREE.MeshLambertMaterial({vertexColors:true}),amt,'leaf')});

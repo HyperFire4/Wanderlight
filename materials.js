@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {BIO,CAUS,CAUSTIC,GLNOISE,TIME} from '../engine/scene.js';
-import {DETAIL,fbm} from '../core/util.js';
-import {H} from '../world/island.js';
+import {BIO,CAUS,CAUSTIC,GLNOISE,TIME} from './scene.js';
+import {DETAIL,fbm} from './util.js';
+import {H} from './island.js';
 
 export function seaMat(mat,mode='none',amt=1,front=false){amt=(+amt).toFixed(2);
   mat.onBeforeCompile=sh=>{sh.uniforms.uTime=TIME;sh.uniforms.uCaus=CAUS;sh.uniforms.uBio=BIO;

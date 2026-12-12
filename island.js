@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {fbm,smooth,vn} from '../core/util.js';
+import {fbm,smooth,vn} from './util.js';
 
 import {Hproc,PEAK,KNOLL} from './terrainfn.js';
 export {Hproc,PEAK,KNOLL};

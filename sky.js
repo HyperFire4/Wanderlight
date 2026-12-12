@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {GLNOISE,TIME,W,scene} from '../engine/scene.js';
+import {GLNOISE,TIME,W,scene} from './scene.js';
 
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(2500,48,24),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,

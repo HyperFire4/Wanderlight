@@ -1,9 +1,9 @@
-import {DIR,H,KNOLL} from '../world/island.js';
-import {JET,onJetty} from '../world/plan.js';
-import {toggleSound} from '../audio/audio.js';
-import {toggleTime} from '../world/time.js';
-import {renderer} from '../engine/scene.js';
-import {$,MOBILE,clamp} from '../core/util.js';
+import {DIR,H,KNOLL} from './island.js';
+import {JET,onJetty} from './worldplan.js';
+import {toggleSound} from './audio.js';
+import {toggleTime} from './time.js';
+import {renderer} from './scene.js';
+import {$,MOBILE,clamp} from './util.js';
 
 export const SURF=.35;
 export const pl={x:KNOLL.x,z:KNOLL.z,y:0,vx:0,vz:0,swim:false,vy:0,yaw:Math.atan2(-DIR.x,-DIR.y)+.12,pitch:.02,ground:true,bob:0};

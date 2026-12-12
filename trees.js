@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {blob,branch,leafy,limb,merge,trunk} from './helpers.js';
-import {C,fbm3,smooth,vn,vn3} from '../core/util.js';
-import {cA} from '../world/terrain.js';
+import {C,fbm3,smooth,vn,vn3} from './util.js';
+import {cA} from './terrain.js';
 
 export function pineGeo(tall){const parts=[[trunk(.34,.18,3.4,0,8,3),'#4a3a33']];const tiers=tall?8:7;
   for(let t=0;t<tiers;t++){const k=t/(tiers-1),r=(tall?2.2:2.9)*(1-k*.8)+.25,h=2.4*(1-k*.3),y=2.1+t*(tall?1.25:1.06);

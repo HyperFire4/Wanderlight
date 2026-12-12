@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {C,clamp,fbm,hash,smooth,vn} from '../core/util.js';
-import {pathD,shadeAt} from './plan.js';
+import {C,clamp,fbm,hash,smooth,vn} from './util.js';
+import {pathD,shadeAt} from './worldplan.js';
 import {slope} from './island.js';
-import {CAUS,CAUSTIC,GLNOISE,TIME} from '../engine/scene.js';
+import {CAUS,CAUSTIC,GLNOISE,TIME} from './scene.js';
 
 export const cA=new THREE.Color(),cB=new THREE.Color();
 export const PAL={deep:C('#2b6c86'),shal:C('#4fb5aa'),wet:C('#cfa77a'),sand:C('#efcb98'),gold:C('#bdb752'),grass:C('#79a345'),deepg:C('#57823f'),dry:C('#d3b660'),rock:C('#9a8378'),rock2:C('#7a6a6a'),dirt:C('#d2ad80'),dirt2:C('#bf986c'),moss:C('#4e7438')};

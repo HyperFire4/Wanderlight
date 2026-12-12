@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import {C,clamp,fbm,fbm3,rnd} from '../core/util.js';
-import {DIR,H} from '../world/island.js';
+import {C,clamp,fbm,fbm3,rnd} from './util.js';
+import {DIR,H} from './island.js';
 import {nearAny,reef,seaLam,seaMat,seaScatter} from './materials.js';
-import {JET} from '../world/plan.js';
-import {scene} from '../engine/scene.js';
+import {JET} from './worldplan.js';
+import {scene} from './scene.js';
 import {Bx,chestGeo,cityGeo,pillar,shipGeo,stone,templeGeo} from './structures.js';
-import {blob,jit,merge,plant} from '../nature/helpers.js';
+import {blob,jit,merge,plant} from './helpers.js';
 import {FAN,archGeo,brainGeo,branchCoralGeo,crystalGeo,kelpGeo,rockCol,seagrassGeo,stackGeo,tableGeo,tubeGeo} from './life.js';
-import {rockGeo} from '../nature/trees.js';
+import {rockGeo} from './trees.js';
 
 export const SITES=[];
 export const SEAOBJ=[];

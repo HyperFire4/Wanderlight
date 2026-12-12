@@ -1,5 +1,5 @@
-import {W} from '../engine/scene.js';
-import {$} from '../core/util.js';
+import {W} from './scene.js';
+import {$} from './util.js';
 
 export let ac=null,master,oceanG,windG,soundOn=true,lpf=null,NBUF=null;
 export function splash(){if(!ac||!soundOn)return;try{const n=ac.sampleRate*.6,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);

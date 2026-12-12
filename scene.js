@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {$,C} from '../core/util.js';
-import {SUN} from '../world/island.js';
+import {$,C} from './util.js';
+import {SUN} from './island.js';
 
 export const view=$('view');
 export const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});

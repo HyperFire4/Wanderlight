@@ -32,18 +32,17 @@ Import this repository in Vercel. It detects Vite automatically (build command `
 
 ## Project structure
 
-```
-index.html                 page shell, start screen and HUD
-src/main.js                entry point
-src/core/                  noise, maths and small helpers
-src/engine/                renderer and scene, post-processing, quality settings
-src/world/                 island shape, heightfield worker, terrain, sky, water, time of day
-src/nature/                trees, palms, bushes, rocks, grass and flowers
-src/sea/                   corals, kelp, ruins, shipwrecks, rock formations
-src/player/                walking, swimming and controls
-src/audio/                 generated ambient sound
-src/game/                  world build steps, main loop, start-up
-```
+All source files sit at the top level so the repository can be updated with a simple drag-and-drop upload.
+
+| Area | Files |
+|---|---|
+| Entry | `index.html`, `main.js`, `boot.js` |
+| Engine | `scene.js`, `post.js`, `quality.js`, `loop.js` |
+| World | `terrainfn.js`, `island.js`, `heightfield.worker.js`, `worldplan.js`, `terrain.js`, `sky.js`, `water.js`, `time.js` |
+| Nature | `helpers.js`, `natureplan.js`, `trees.js`, `meadow.js`, `build.js` |
+| Sea | `materials.js`, `life.js`, `structures.js`, `placement.js` |
+| Player and sound | `player.js`, `audio.js` |
+| Shared | `util.js`, `noise.js` |
 
 The world is generated procedurally at start-up. Terrain heights are computed in background Web Workers, and shaders are compiled before the start button appears, so the page stays responsive while loading.
 

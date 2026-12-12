@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {MOBILE,clamp} from '../core/util.js';
+import {MOBILE,clamp} from './util.js';
 import {H} from './island.js';
-import {FOG,FOGD,GLNOISE,TIME,W} from '../engine/scene.js';
+import {FOG,FOGD,GLNOISE,TIME,W} from './scene.js';
 
 export const HT=256,htData=new Uint8Array(HT*HT*4);
 export let water;

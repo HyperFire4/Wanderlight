@@ -1,9 +1,9 @@
-import {$,MOBILE} from '../core/util.js';
+import {$,MOBILE} from './util.js';
 import {W,renderer} from './scene.js';
-import {near} from '../nature/meadow.js';
-import {CHUNKS} from '../nature/helpers.js';
-import {sun} from '../world/sky.js';
-import {resize} from '../game/loop.js';
+import {near} from './meadow.js';
+import {CHUNKS} from './helpers.js';
+import {sun} from './sky.js';
+import {resize} from './loop.js';
 
 export const DPR=Math.min(devicePixelRatio||1,2);
 export const QUAL=[{n:'Low',pr:Math.min(DPR,MOBILE?1:.85),grass:.3,far:0,shadow:0,post:false,aur:12,every:3},

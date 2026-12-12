@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {_up,canvasTex,merge} from '../nature/helpers.js';
-import {C,clamp,fbm3,hash3,rnd,smooth,vn3} from '../core/util.js';
-import {cA} from '../world/terrain.js';
+import {_up,canvasTex,merge} from './helpers.js';
+import {C,clamp,fbm3,hash3,rnd,smooth,vn3} from './util.js';
+import {cA} from './terrain.js';
 
 export function cyl(r0,r1,len,seg,from,dir,open=false){const g=new THREE.CylinderGeometry(r1,r0,len,seg,1,open).translate(0,len/2,0);
   g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(_up,dir.clone().normalize())));g.translate(from.x,from.y,from.z);return g}

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {GLOW,TIME,renderer,scene} from '../engine/scene.js';
-import {MOBILE,fbm,rnd,smooth} from '../core/util.js';
-import {H} from '../world/island.js';
-import {pathD,shadeAt} from '../world/plan.js';
+import {GLOW,TIME,renderer,scene} from './scene.js';
+import {MOBILE,fbm,rnd,smooth} from './util.js';
+import {H} from './island.js';
+import {pathD,shadeAt} from './worldplan.js';
 import {E,M4,Q,S3,V3,jit,merge} from './helpers.js';
 
 export let near=null;

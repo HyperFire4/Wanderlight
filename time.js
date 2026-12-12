@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import {$,C,rnd,smooth,vn} from '../core/util.js';
+import {$,C,rnd,smooth,vn} from './util.js';
 import {sunAt} from './island.js';
-import {BIO,CAUS,FOG,FOGD,GLOW,TIME,W,scene} from '../engine/scene.js';
+import {BIO,CAUS,FOG,FOGD,GLOW,TIME,W,scene} from './scene.js';
 import {hemi,sky,sun} from './sky.js';
-import {bloom,grade} from '../engine/post.js';
-import {birds,lantern,lanternGlow,motes} from '../game/build.js';
+import {bloom,grade} from './post.js';
+import {birds,lantern,lanternGlow,motes} from './build.js';
 
 export const KEYS=[
  {e:-.5, H:'#16214a',M:'#0e1638',Z:'#04071a',fog:'#17224a',hs:'#34438a',hg:'#151a2c',hi:.72,wd:'#0a1d33',cl:'#1c2340',ca:.5,fd:.0022,bl:.55,wm:0},
