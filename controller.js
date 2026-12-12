@@ -59,7 +59,7 @@ function hold(id,key,onPress){const b=$(id);
   b.addEventListener('pointerdown',e=>{e.preventDefault();(()=>{try{b.setPointerCapture(e.pointerId)}catch(_){}})();b.classList.add('down');st[key]=true;onPress&&onPress();if(navigator.vibrate)navigator.vibrate(12)});
   const up=()=>{b.classList.remove('down');st[key]=false};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}
 hold('bJump','up',()=>send({t:'jump'}));hold('bDive','down');
-$('bTime').onclick=()=>send({t:'preset'});$('bPhoto').onclick=()=>send({t:'photo'});$('bSound').onclick=()=>send({t:'sound'});
+$('bTime').onclick=()=>send({t:'preset'});$('bScoot').onclick=()=>send({t:'scoot'});$('bPhoto').onclick=()=>send({t:'photo'});$('bSound').onclick=()=>send({t:'sound'});
 $('bStart').onclick=()=>{send({t:'start'});$('startBar').classList.add('hide')};
 
 /* tilt to look (gyroscope) */

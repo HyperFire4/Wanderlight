@@ -6,6 +6,9 @@ A first-person 3D exploration game that runs in the browser. No missions, no sco
 
 ## Controls
 
+- **Glider:** jump or step off high ground, then press Space (or Jump) in the air. Look down to speed up, look up to slow down, A/D to turn. Rising air near the peak lifts you. Press Space again to let go.
+- **Underwater scooter:** R key, the Scooter button on mobile or the phone controller, or LB on a gamepad. Works in the water.
+
 | Action | Computer | Phone |
 |---|---|---|
 | Walk / swim | W A S D | Left thumb |
