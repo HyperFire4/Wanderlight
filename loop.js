@@ -5,6 +5,7 @@ import {composer} from './post.js';
 import {DIR,H,KNOLL} from './island.js';
 import {UW,updateTime} from './time.js';
 import {SURF,keys,pl,started,touch} from './player.js';
+import {pad,pollGamepads,buzz} from './remote.js';
 import {JET,onJetty} from './worldplan.js';
 import {ac,lpf,oceanG,splash,windG} from './audio.js';
 import {$,MOBILE,clamp} from './util.js';
@@ -24,17 +25,18 @@ export const BC={x:KNOLL.x+DIR.x*150,z:KNOLL.z+DIR.y*150};
 export let fno=0;
 export function frame(){
   const dt=Math.min(clock.getDelta(),.05);TIME.value+=dt;const T=TIME.value;fno++;
+  pollGamepads(dt);
   updateTime(started?dt:0);
   if(started){
-    let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touch.mx;
-    let mz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touch.mz;
+    let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touch.mx+pad.mx;
+    let mz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touch.mz-pad.mz;
     const len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len}
-    const run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(touch.mx,touch.mz)>.95;
-    const up=keys.Space||keys.BtnUp,down=keys.KeyC||keys.KeyQ||keys.ControlLeft||keys.BtnDown;
+    const run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(touch.mx,touch.mz)>.95||pad.run;
+    const up=keys.Space||keys.BtnUp||pad.up,down=keys.KeyC||keys.KeyQ||keys.ControlLeft||keys.BtnDown||pad.down;
     const sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw);
     const h=H(pl.x,pl.z),jet=onJetty(pl.x,pl.z),deck=JET.y+.07+1.7;
     const swim=h<-1.35&&!(jet&&pl.y>=deck-.05)&&pl.y<SURF+.05;
-    if(swim!==pl.swim){pl.swim=swim;if(swim){pl.vy*=.25;if(pl.vy<-1)splash()}$('dive').style.display=swim&&MOBILE?'block':'none';$('jump').textContent=swim?'Up':'Jump'}
+    if(swim!==pl.swim){pl.swim=swim;if(swim){pl.vy*=.25;if(pl.vy<-1){splash();buzz(120)}}$('dive').style.display=swim&&MOBILE?'block':'none';$('jump').textContent=swim?'Up':'Jump'}
     if(swim){const sub=pl.y<-.45,spd=run?5.4:3.1,dive=sub||pl.pitch<-.32;
       const cp=dive?Math.cos(pl.pitch):1,spv=dive?Math.sin(pl.pitch):0;
       const tvx=(-sy*mz*cp+cy*mx)*spd,tvz=(-cy*mz*cp-sy*mx)*spd;let tvy=mz*spv*spd+((up?1:0)-(down?1:0))*spd*.85;
@@ -61,7 +63,7 @@ export function frame(){
   sky.position.copy(camera.position);if(near)near.userData.U.uCam.value.copy(camera.position);
   if(water)water.position.set(Math.round(pl.x/4)*4,0,Math.round(pl.z/4)*4);
   const L=W.light.value;sun.position.set(pl.x+L.x*220,Math.max(L.y,.05)*220+20,pl.z+L.z*220);sun.target.position.set(pl.x,0,pl.z);
-    const uw=camera.position.y<-.08;if(uw!==UW.under){UW.under=uw;fno=0;if(uw)splash()}
+    const uw=camera.position.y<-.08;if(uw!==UW.under){UW.under=uw;fno=0;if(uw){splash();buzz(80)}}
   if(fno%10===0){for(const c of CHUNKS){if(c.maxDist<1e8){const md=c.sea?(UW.under?c.maxDist:Math.min(c.maxDist,65)):c.maxDist;c.m.visible=Math.hypot(c.cx-pl.x,c.cz-pl.z)<md+CELL*.72}}
     for(const o of SEAOBJ)o.m.visible=Math.hypot(o.x-pl.x,o.z-pl.z)<(UW.under?o.dist:Math.min(o.dist,o.dist>200?400:90))}
   if(ac&&lpf)lpf.frequency.setTargetAtTime(UW.under?420:20000,ac.currentTime,.12);

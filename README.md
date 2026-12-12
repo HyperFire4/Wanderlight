@@ -17,6 +17,11 @@ A first-person 3D exploration game that runs in the browser. No missions, no sco
 | Hide interface | H | Button |
 | Sound | M | Button |
 
+## Phone controller and gamepads
+
+- **Phone as controller:** open the game on a laptop or TV, scan the QR code on the start screen with your phone (or open `controller.html` and type the 6-letter code). The phone gets a thumbstick, a look pad, optional tilt-to-look, and Jump / Dive / Time / Hide UI / Sound buttons. The devices connect peer-to-peer using the free PeerJS service; same Wi-Fi gives the lowest delay. The **Phone** button in the game shows the code again.
+- **Gamepads (Xbox, PlayStation, generic):** left stick moves, right stick looks, A jumps / swims up / starts, B or LT dives, RB or L3 runs, X changes time of day, Y pauses time, Back hides the interface.
+
 ## Develop
 
 ```bash
@@ -37,6 +42,7 @@ All source files sit at the top level so the repository can be updated with a si
 | Area | Files |
 |---|---|
 | Entry | `index.html`, `main.js`, `boot.js` |
+| Controllers | `remote.js` (phone link and gamepads on the game screen), `controller.html`, `controller.js` (the phone controller page) |
 | Engine | `scene.js`, `post.js`, `quality.js`, `loop.js` |
 | World | `terrainfn.js`, `island.js`, `heightfield.worker.js`, `worldplan.js`, `terrain.js`, `sky.js`, `water.js`, `time.js` |
 | Nature | `helpers.js`, `natureplan.js`, `trees.js`, `meadow.js`, `build.js` |

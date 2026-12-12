@@ -3,5 +3,9 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   worker: { format: 'es' },
-  build: { target: 'es2020', chunkSizeWarningLimit: 1200 },
+  build: {
+    target: 'es2020',
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: { input: { main: 'index.html', controller: 'controller.html' } },
+  },
 });

@@ -1,3 +1,4 @@
+import {initRemote,notifyStarted} from './remote.js';
 import {STATE,renderer,scene,camera} from './scene.js';
 import {steps} from './build.js';
 import {$,MOBILE,status} from './util.js';
@@ -21,8 +22,9 @@ export function build(){if(si<steps.length){status(steps[si][0]+'…');setTimeou
 applyQuality();
 updateTime(0);
 requestAnimationFrame(frame);
+initRemote();
 build();
-$('go').onclick=()=>{if(!ready)return;setStarted(true);$('start').classList.add('gone');
+$('go').onclick=()=>{if(!ready)return;setStarted(true);notifyStarted();$('start').classList.add('gone');
   ['hud','hint','clock'].forEach(i=>$(i).classList.remove('hidden'));if(MOBILE){$('jump').style.display='block';$('hint').textContent='Left thumb to walk · right thumb to look'}
   startAudio();setTimeout(()=>{if(!uiHidden)$('hint').classList.add('hidden')},9000)};
 window.__wl={reef,SITES,H,P,pl,JET,DIR,setTod:(t,a)=>{setTod(t);if(a){aurora.decided=true;aurora.has=true;aurora.start=0;aurora.v=1}else{aurora.v=0}},stopTime};

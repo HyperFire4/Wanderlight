@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2a2547">
+<title>Wanderlight controller</title>
+<meta name="claude:search" content="Phone controller for the Wanderlight exploration game: a thumbstick to walk and swim, a touch area or phone tilt to look around, and buttons to jump, dive, change the time of day and hide the interface.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sun:#ffcf8f;--ink:#fff7ec;--bg:#221e3d;--panel:rgba(255,247,236,.07);--line:rgba(255,247,236,.25)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#3b3466 0%,#221e3d 60%,#17142b 100%);color:var(--ink);font:16px/1.4 "Josefin Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
+#top{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+#top .title{font-weight:300;letter-spacing:.14em;font-size:15px;margin-right:auto}
+#dot{width:9px;height:9px;border-radius:50%;background:#e98d8c;display:inline-block;margin-right:6px}
+#dot.ok{background:#7affc8}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;min-height:36px}
+.chip.on{background:var(--sun);color:#3b2a2a;border-color:var(--sun)}
+#stick,#lookpad{position:fixed;bottom:0;top:64px;touch-action:none}
+#stick{left:0;width:50%}#lookpad{right:0;width:50%}
+#base{position:absolute;width:140px;height:140px;margin:-70px;border-radius:50%;border:2px solid var(--line);background:rgba(255,247,236,.05);left:28%;top:60%}
+#nub{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:rgba(255,247,236,.5)}
+.lbl{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;font-size:13px;opacity:.55;pointer-events:none}
+#btns{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(56px,calc(env(safe-area-inset-bottom) + 44px));display:grid;grid-template-columns:auto auto;gap:14px;align-items:end}
+.big{width:84px;height:84px;border-radius:50%;border:2px solid var(--line);background:rgba(255,247,236,.08);font-size:15px;font-weight:600}
+.big:active,.big.down{background:var(--sun);color:#3b2a2a;border-color:var(--sun)}
+#gate{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:rgba(23,20,43,.92);text-align:center;z-index:5}
+#gate.hide{display:none}
+#gate h1{font-weight:300;letter-spacing:.14em;font-size:clamp(28px,8vw,46px);margin:0 0 8px}
+#gate p{opacity:.85;margin:0 auto 18px;max-width:34ch}
+#gate input{font:inherit;font-size:22px;letter-spacing:.3em;text-transform:uppercase;text-align:center;width:220px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.cta{background:var(--sun);color:#3b2a2a;border:0;border-radius:999px;padding:13px 30px;font-weight:600;font-size:17px;min-height:48px;margin-top:14px}
+#err{color:#ffb0a8;min-height:1.4em;margin-top:10px;font-size:14px}
+#startBar{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:3}
+#startBar.hide{display:none}
+#rot{display:none}
+@media (orientation:portrait){#rot{display:block;position:fixed;left:0;right:0;top:62px;text-align:center;font-size:13px;opacity:.7}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="top">
+  <span class="title"><span id="dot"></span>WANDERLIGHT</span>
+  <button class="chip" id="bTime">Time</button>
+  <button class="chip" id="bTilt">Tilt look</button>
+  <button class="chip" id="bPhoto">Hide UI</button>
+  <button class="chip" id="bSound">Sound</button>
+</div>
+<div id="rot">Turn your phone sideways for the best grip</div>
+<div id="stick"><div id="base"><div id="nub"></div></div><div class="lbl">Move · push fully to run</div></div>
+<div id="lookpad"><div class="lbl">Drag to look</div></div>
+<div id="btns">
+  <button class="big" id="bDive">Dive</button>
+  <button class="big" id="bJump">Jump</button>
+</div>
+<div id="startBar" class="hide"><button class="cta" id="bStart">Start the game</button></div>
+<div id="gate">
+  <div>
+    <h1>WANDERLIGHT</h1>
+    <p>Phone controller. Scan the code on your game screen, or type the 6-letter code shown under it.</p>
+    <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Game code"><br>
+    <button class="cta" id="bConnect">Connect</button>
+    <div id="err"></div>
+  </div>
+</div>
+<script type="module" src="./controller.js"></script>
+</body>
+</html>
