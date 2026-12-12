@@ -19,7 +19,7 @@ A first-person 3D exploration game that runs in the browser. No missions, no sco
 
 ## Phone controller and gamepads
 
-- **Phone as controller:** open the game on a laptop or TV, scan the QR code on the start screen with your phone (or open `controller.html` and type the 6-letter code). The phone gets a thumbstick, a look pad, optional tilt-to-look, and Jump / Dive / Time / Hide UI / Sound buttons. The devices connect peer-to-peer using the free PeerJS service; same Wi-Fi gives the lowest delay. The **Phone** button in the game shows the code again.
+- **Phone as controller:** open the game on a laptop or TV, scan the QR code on the start screen with your phone (or open `controller.html` and type the 6-letter code). The phone gets a thumbstick, a look pad, optional tilt-to-look, and Jump / Dive / Time / Hide UI / Sound buttons. The devices connect peer-to-peer using the free PeerJS service (lowest delay on the same Wi-Fi). If a direct link can't get through, for example a phone on mobile data, controls go through a public MQTT relay instead, so it works on any network. The **Phone** button in the game shows the code again.
 - **Gamepads (Xbox, PlayStation, generic):** left stick moves, right stick looks, A jumps / swims up / starts, B or LT dives, RB or L3 runs, X changes time of day, Y pauses time, Back hides the interface.
 
 ## Develop

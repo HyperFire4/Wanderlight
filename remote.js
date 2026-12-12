@@ -3,6 +3,7 @@ import Peer from 'peerjs';
 /* optional self-hosted PeerJS server for development: ?peerhost=localhost:9000 */
 function peerOpts(){const h=new URLSearchParams(location.search).get('peerhost');if(!h)return {debug:0};const [host,port]=h.split(':');return {debug:0,host,port:+port||443,path:'/',secure:location.protocol==='https:'}}
 import QRCode from 'qrcode';
+import {openRelay} from './relay.js';
 import {$,clamp} from './util.js';
 import {look,jump,keys,toggleUI,started} from './player.js';
 import {toggleTime} from './time.js';
@@ -12,20 +13,22 @@ import {toggleSound,ac} from './audio.js';
 export const pad={mx:0,mz:0,run:false,up:false,down:false};
 const remote={mx:0,mz:0,run:false,up:false,down:false};
 const gp={mx:0,mz:0,run:false,up:false,down:false};
-let conn=null,peer=null,code='';
+let conn=null,peer=null,code='',relay=null,relayLast=0;
 
 function merge(){pad.mx=clamp(remote.mx+gp.mx,-1,1);pad.mz=clamp(remote.mz+gp.mz,-1,1);
   pad.run=remote.run||gp.run;pad.up=remote.up||gp.up;pad.down=remote.down||gp.down}
 function startGame(){const g=$('go');if(g&&!g.disabled&&!started)g.click()}
 function toast(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),3200)}
 function setStatus(t,ok){for(const id of ['padStatus','padStatus2']){const el=$(id);if(el){el.textContent=t;el.classList.toggle('ok',!!ok)}}}
-export function buzz(ms=60){try{if(conn&&conn.open)conn.send({t:'buzz',ms})}catch(e){}}
+function out(m){try{if(conn&&conn.open)conn.send(m);else if(relay&&relayLast&&performance.now()-relayLast<20000)relay.send(m)}catch(e){}}
+export function buzz(ms=60){out({t:'buzz',ms})}
 
 /* audio may only start after a gesture on this device: resume on the first key or click here */
 const resume=()=>{try{if(ac&&ac.state==='suspended')ac.resume()}catch(e){}};
 addEventListener('pointerdown',resume);addEventListener('keydown',resume);
 
 function onData(d){if(!d||typeof d!=='object')return;
+  if(d.t==='join'){relay&&relay.send({t:'hello',started});if(!(conn&&conn.open)){setStatus('Phone connected (via relay)',true);toast('Phone controller connected')}return}
   if(d.t==='in'){remote.mx=clamp(+d.mx||0,-1,1);remote.mz=clamp(+d.mz||0,-1,1);remote.run=!!d.run;remote.up=!!d.up;remote.down=!!d.down;
     if(d.lx||d.ly)look(clamp(+d.lx||0,-400,400),clamp(+d.ly||0,-400,400));merge()}
   else if(d.t==='jump')jump();
@@ -45,7 +48,8 @@ export function initRemote(){
   $('padCode').textContent=code.toUpperCase();$('padLink').textContent=url.host+url.pathname;
   for(const id of ['padQR','padQR2'])QRCode.toCanvas($(id),url.toString(),{width:148,margin:1,color:{dark:'#2a2547',light:'#fff7ec'}}).catch(()=>{});
   setStatus('Waiting for phone…');
-  peer.on('error',e=>{if(e&&e.type==='unavailable-id'){setStatus('Code clash, reload the page')}else setStatus('Phone link unavailable right now')});
+  relay=openRelay(code,'h',d=>{relayLast=performance.now();if(!(conn&&conn.open))onData(d)});
+  peer.on('error',e=>{if(e&&e.type==='unavailable-id')setStatus('Code clash, reload the page')});
   peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>{c.send({t:'busy'});setTimeout(()=>c.close(),300)});return}
     conn=c;c.on('open',()=>{setStatus('Phone connected',true);toast('Phone controller connected');c.send({t:'hello',started})});
     c.on('data',onData);
@@ -54,7 +58,7 @@ export function initRemote(){
   const hb=$('phoneBtn');if(hb)hb.onclick=()=>$('padPanel').classList.toggle('open');
   const cl=$('padClose');if(cl)cl.onclick=()=>$('padPanel').classList.remove('open');
 }
-export function notifyStarted(){try{if(conn&&conn.open)conn.send({t:'started'})}catch(e){}}
+export function notifyStarted(){out({t:'started'})}
 
 /* Xbox / PlayStation / generic gamepads connected to this device */
 const prev={};

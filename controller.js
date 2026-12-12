@@ -1,28 +1,34 @@
 /* Wanderlight phone controller: sends stick, look and button input to the game screen over PeerJS */
 import Peer from 'peerjs';
+import {openRelay} from './relay.js';
 /* optional self-hosted PeerJS server for development: ?peerhost=localhost:9000 */
 function peerOpts(){const h=new URLSearchParams(location.search).get('peerhost');if(!h)return {debug:0};const [host,port]=h.split(':');return {debug:0,host,port:+port||443,path:'/',secure:location.protocol==='https:'}}
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-let peer=null,conn=null,lookX=0,lookY=0,tilt=false,wake=null;
+let peer=null,conn=null,relay=null,linked=false,lookX=0,lookY=0,tilt=false,wake=null,joinT=null;
 const st={mx:0,mz:0,run:false,up:false,down:false};
 
 function setConn(ok){$('dot').classList.toggle('ok',ok)}
-function send(m){try{if(conn&&conn.open)conn.send(m)}catch(e){}}
+function send(m){try{if(conn&&conn.open)conn.send(m);else if(relay)relay.send(m)}catch(e){}}
+function onMsg(d){if(!d)return;if(d.t==='hello'){link()}if(d.t==='buzz'&&navigator.vibrate)navigator.vibrate(clamp(d.ms||60,10,400));
+  if(d.t==='hello')$('startBar').classList.toggle('hide',!!d.started);if(d.t==='started')$('startBar').classList.add('hide');
+  if(d.t==='busy'){$('err').textContent='Another phone is already connected to this game';$('gate').classList.remove('hide')}}
+function link(){if(linked)return;linked=true;setConn(true);$('gate').classList.add('hide');keepAwake()}
 function connect(code){
   code=(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   if(code.length!==6){$('err').textContent='Enter the 6-letter code from the game screen';return}
-  $('err').textContent='Connecting…';$('bConnect').disabled=true;
-  try{if(peer)peer.destroy()}catch(e){}
+  $('err').textContent='Connecting…';$('bConnect').disabled=true;linked=false;
+  try{if(peer)peer.destroy()}catch(e){}try{if(relay)relay.close()}catch(e){}clearInterval(joinT);
+  history.replaceState(null,'',location.search+'#'+code);
+  relay=openRelay(code,'c',onMsg);
+  joinT=setInterval(()=>{if(relay.ready&&!(conn&&conn.open))relay.send({t:'join'});if(linked&&!(conn&&conn.open))clearInterval(joinT)},1200);
+  setTimeout(()=>{if(!linked){$('err').textContent='Could not reach the game. Check the code on the game screen and that both devices are online.';$('bConnect').disabled=false}},15000);
   peer=new Peer(peerOpts());
   peer.on('open',()=>{conn=peer.connect('wanderlight-'+code,{reliable:true,serialization:'json'});
-    const to=setTimeout(()=>{if(!conn||!conn.open){$('err').textContent='Could not reach the game. Check the code, and that both devices are online.';$('bConnect').disabled=false}},9000);
-    conn.on('open',()=>{clearTimeout(to);setConn(true);$('gate').classList.add('hide');history.replaceState(null,'','#'+code);keepAwake()});
-    conn.on('data',d=>{if(!d)return;if(d.t==='buzz'&&navigator.vibrate)navigator.vibrate(clamp(d.ms||60,10,400));
-      if(d.t==='hello')$('startBar').classList.toggle('hide',!!d.started);if(d.t==='started')$('startBar').classList.add('hide');
-      if(d.t==='busy'){$('err').textContent='Another phone is already connected to this game';$('gate').classList.remove('hide')}});
-    conn.on('close',()=>{setConn(false);$('gate').classList.remove('hide');$('err').textContent='Disconnected. Tap Connect to try again.';$('bConnect').disabled=false})});
-  peer.on('error',e=>{$('err').textContent=e&&e.type==='peer-unavailable'?'No game found with that code. Check the code on the game screen.':'Connection problem. Try again.';$('bConnect').disabled=false;setConn(false)});
+    conn.on('open',()=>link());
+    conn.on('data',onMsg);
+    conn.on('close',()=>{conn=null})});
+  peer.on('error',()=>{});
 }
 async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&conn&&conn.open)keepAwake()});
@@ -60,7 +66,7 @@ $('bTilt').onclick=async()=>{
   tilt=!tilt;$('bTilt').classList.toggle('on',tilt);if(tilt)addEventListener('devicemotion',onMotion);else removeEventListener('devicemotion',onMotion)};
 
 /* send input ~30 times a second */
-setInterval(()=>{if(!conn||!conn.open)return;send({t:'in',mx:+st.mx.toFixed(3),mz:+st.mz.toFixed(3),run:st.run,up:st.up,down:st.down,lx:Math.round(lookX),ly:Math.round(lookY)});lookX=lookY=0},33);
+setInterval(()=>{if(!linked)return;send({t:'in',mx:+st.mx.toFixed(3),mz:+st.mz.toFixed(3),run:st.run,up:st.up,down:st.down,lx:Math.round(lookX),ly:Math.round(lookY)});lookX=lookY=0},33);
 
 $('bConnect').onclick=()=>connect($('code').value);
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')connect($('code').value)});
