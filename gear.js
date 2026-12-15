@@ -7,34 +7,60 @@ import {pl,SURF} from './player.js';
 import {ac,master,soundOn} from './audio.js';
 import {$,clamp,MOBILE} from './util.js';
 
-export const gear={glide:false,scoot:false,v:0,bank:0,lastYaw:0,hinted:false};
-let wing,scooter,lamp=null,prop,hum=null,humG=null;
+export const gear={vmax:0,glide:false,scoot:false,v:0,bank:0,lastYaw:0,hinted:false};
+let rig,pivot,hands,lastYawS=0,props=[],wing,scooter,lamp=null,openT=0,hum=null,humG=null;
 
 function say(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('show');clearTimeout(say.t);say.t=setTimeout(()=>el.classList.remove('show'),3400)}
 
 export function initGear(){
   scene.add(camera);
-  /* paraglider canopy: an arched wing of coloured cells framing the top of the view */
-  const g=new THREE.PlaneGeometry(1,1,28,3),p=g.attributes.position,col=[],R=3.4,span=2.3,chord=1.7,cA=new THREE.Color('#ff8a4a'),cB=new THREE.Color('#fff1d8'),cC=new THREE.Color('#3a6f8f');
-  for(let i=0;i<p.count;i++){const u=p.getX(i),v=p.getY(i),a=u*span;
-    const x=Math.sin(a)*R,y=(Math.cos(a)-1)*R*.62+Math.sin((v+.5)*Math.PI)*.18,z=-v*chord;p.setXYZ(i,x,y,z);
-    const cell=Math.floor((u+.5)*14);const c=cell===6||cell===7?cC:(cell%2?cA:cB);col.push(c.r,c.g,c.b)}
-  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
-  wing=new THREE.Group();
-  wing.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:'#3a2414'})));
-  const lm=new THREE.LineBasicMaterial({color:'#2a2547',transparent:true,opacity:.5}),lp=[];
-  for(const s of[-1,1])for(let k=0;k<5;k++){const a=s*(.15+k*.2)*span*.5;lp.push(Math.sin(a)*R,(Math.cos(a)-1)*R*.62,-.4, s*.35,-3.2,.4)}
-  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));wing.add(new THREE.LineSegments(lg,lm));
-  wing.position.set(0,1.75,-2.6);wing.visible=false;camera.add(wing);
-  /* underwater scooter: a rounded hull with handles and a glowing propeller ring, low in the view */
-  scooter=new THREE.Group();
-  const hull=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.5,8,16).rotateX(Math.PI/2),new THREE.MeshLambertMaterial({color:'#ffc23a'}));
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(.12,16,10),new THREE.MeshLambertMaterial({color:'#7fd8e8',emissive:'#1a4a55'}));nose.position.z=-.42;
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.2,.03,8,24),new THREE.MeshLambertMaterial({color:'#2a2547'}));ring.position.z=.36;
-  prop=new THREE.Mesh(new THREE.CircleGeometry(.17,20),new THREE.MeshBasicMaterial({color:'#5ff4ff',transparent:true,opacity:.55,side:THREE.DoubleSide}));prop.position.z=.37;
-  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.72,8).rotateZ(Math.PI/2),new THREE.MeshLambertMaterial({color:'#2a2547'}));bar.position.set(0,.12,.12);
-  for(const s of[-1,1]){const grip=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.14,8).rotateZ(Math.PI/2),new THREE.MeshLambertMaterial({color:'#3b3466'}));grip.position.set(s*.38,.12,.12);scooter.add(grip)}
-  scooter.add(hull,nose,ring,prop,bar);scooter.position.set(0,-.5,-.95);scooter.rotation.x=.12;scooter.visible=false;camera.add(scooter);
+  /* both rigs hang off the player (not the camera), so a player body can be added later */
+  rig=new THREE.Group();scene.add(rig);
+  /* paraglider: a full-size wing about 7 m overhead, joined by lines to two carabiners at the shoulders */
+  pivot=new THREE.Group();pivot.position.set(0,-.35,0);rig.add(pivot);wing=new THREE.Group();pivot.add(wing);
+  const SPAN=11.5,R=6.8,CH=2.7,half=SPAN/2/R;
+  const surf=(lift,cells)=>{const g=new THREE.PlaneGeometry(1,1,48,6),p=g.attributes.position,col=[];
+    const cA=new THREE.Color('#ff7a3a'),cB=new THREE.Color('#fff1d8'),cC=new THREE.Color('#2e6f95'),cD=new THREE.Color('#ffb347');
+    for(let i=0;i<p.count;i++){const u=p.getX(i)+.5,v=p.getY(i)+.5,a=(u-.5)*2*half;
+      const prof=Math.sin(Math.min(1,v*1.15)*Math.PI)*.32*(1-.4*Math.abs(u-.5)*2)*lift;   // aerofoil thickness, thinner at the tips
+      const r=R+prof,tip=Math.pow(Math.abs(u-.5)*2,3);
+      p.setXYZ(i,Math.sin(a)*r,Math.cos(a)*r-R,(v-.5)*CH*(1-.35*tip)+tip*.4);
+      const cell=Math.floor(u*cells),c=Math.abs(cell-cells/2+.5)<1.1?cC:cell%4===1?cD:(cell%2?cA:cB);
+      const shade=lift>0?1:.72;col.push(c.r*shade,c.g*shade,c.b*shade)}
+    g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g};
+  const wm=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  wing.add(new THREE.Mesh(surf(1,24),wm),new THREE.Mesh(surf(-.25,24),wm));
+  const lp=[],att=[];for(const s of[-1,1])for(let k=0;k<7;k++){const a=s*(.08+k*.135)*half,r=R-.05;for(const z of[-.8,.5])att.push([s,Math.sin(a)*r,Math.cos(a)*r-R,z])}
+  /* lines: canopy -> riser splits about 1.6 m above the harness -> carabiner */
+  for(const [s,x,y,z] of att){lp.push(x,y,z, s*.55,-5.2,.1)}
+  for(const s of[-1,1])lp.push(s*.55,-5.2,.1, s*.32,-6.95,.15);
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));
+  wing.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:'#2a2547',transparent:true,opacity:.55})));
+  for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(.06,.018,6,12),new THREE.MeshLambertMaterial({color:'#e8e2d4'}));h.position.set(s*.32,-6.95,.15);wing.add(h)}
+  wing.position.set(0,6.95,-.15);wing.visible=false;
+  /* underwater scooter: sleek pearl hull, twin glowing thrusters, swept fins, lit visor */
+  hands=new THREE.Group();rig.add(hands);scooter=new THREE.Group();hands.add(scooter);
+  const pearl=new THREE.MeshLambertMaterial({color:'#cfd8de'}),dark=new THREE.MeshLambertMaterial({color:'#23263a'}),
+    teal=new THREE.MeshBasicMaterial({color:'#38f2ff'}),glass=new THREE.MeshLambertMaterial({color:'#123a52',emissive:'#06202e'});
+  const prof=[];for(let i=0;i<=24;i++){const t=i/24;prof.push(new THREE.Vector2(.21*Math.pow(Math.sin(Math.PI*Math.pow(t,.8)),.7)*(1-.25*t)+.001,(t-.5)*1.15))}
+  const body=new THREE.Mesh(new THREE.LatheGeometry(prof,28).rotateX(-Math.PI/2).scale(1.15,.8,1),pearl);
+  const visor=new THREE.Mesh(new THREE.SphereGeometry(.17,20,12,0,Math.PI*2,0,Math.PI/2).scale(1,.55,1.6),glass);visor.position.set(0,.1,-.12);
+  const stripe=new THREE.Mesh(new THREE.TorusGeometry(.215,.012,6,40).scale(1.15,.8,1),teal);stripe.position.z=.12;
+  const stripe2=stripe.clone();stripe2.position.z=-.2;stripe2.scale.multiplyScalar(.93);
+  scooter.add(body,visor,stripe,stripe2);props=[];
+  for(const s of[-1,1]){const pod=new THREE.Group();pod.position.set(s*.36,-.04,.12);
+    const shell=new THREE.Mesh(new THREE.CylinderGeometry(.085,.1,.42,18,1,true).rotateX(Math.PI/2),pearl);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.095,.016,8,24),teal);ring.position.z=.21;
+    const core=new THREE.Mesh(new THREE.CircleGeometry(.085,18),new THREE.MeshBasicMaterial({color:'#7ff9ff',transparent:true,opacity:.6,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));core.position.z=.2;
+    const blade=new THREE.Mesh(new THREE.BoxGeometry(.16,.018,.01),dark);blade.position.z=.18;const blade2=blade.clone();blade2.rotation.z=Math.PI/2;
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(.2,.03,.16),pearl);arm.position.set(-s*.12,0,0);
+    pod.add(shell,ring,core,blade,blade2,arm);scooter.add(pod);props.push({blade,blade2,core})}
+  for(const s of[-1,1]){const fin=new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,-.1),new THREE.Vector3(s*.3,-.06,.32),new THREE.Vector3(0,0,.3)]),pearl);fin.material.side=THREE.DoubleSide;fin.position.y=-.06;scooter.add(fin)}
+  const tail=new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,.05),new THREE.Vector3(0,.2,.45),new THREE.Vector3(0,0,.45)]),pearl);tail.position.y=.08;scooter.add(tail);
+  for(const s of[-1,1]){const grip=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.1,4,8).rotateZ(Math.PI/2),dark);grip.position.set(s*.27,.1,.28);
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.03,.1,.03),dark);post.position.set(s*.2,.06,.28);scooter.add(grip,post)}
+  const lampLens=new THREE.Mesh(new THREE.CircleGeometry(.07,16),new THREE.MeshBasicMaterial({color:'#e9fdff'}));lampLens.position.set(0,-.02,-.66);lampLens.rotation.y=Math.PI;scooter.add(lampLens);
+  scooter.position.set(0,-.72,-1.3);scooter.rotation.x=.18;scooter.scale.setScalar(.85);scooter.visible=false;
 }
 
 export function toggleScooter(){gear.scoot=!gear.scoot;const b=$('scoot');if(b)b.classList.toggle('on',gear.scoot);
@@ -42,8 +68,8 @@ export function toggleScooter(){gear.scoot=!gear.scoot;const b=$('scoot');if(b)b
 
 function altitude(){const g=onJetty(pl.x,pl.z)?Math.max(H(pl.x,pl.z),JET.y+.07):H(pl.x,pl.z);return pl.y-1.7-Math.max(g,0)}
 export function canGlide(){return !pl.ground&&!pl.swim&&!gear.glide&&altitude()>1.6}
-export function openGlider(){gear.glide=true;gear.v=Math.max(9,Math.hypot(pl.vx,pl.vz));gear.lastYaw=pl.yaw;pl.vy=Math.max(pl.vy,-1);
-  if(!gear.hinted){gear.hinted=true;say('Glider open: look down to speed up, up to slow down. Space to let go.')}}
+export function openGlider(){gear.glide=true;openT=0;gear.v=Math.max(9,Math.hypot(pl.vx,pl.vz));gear.lastYaw=pl.yaw;pl.vy=Math.max(pl.vy,-1);
+  if(!gear.hinted){gear.hinted=true;say('Glider open (look up to see the wing). Look down to dive faster, up to slow down. Space to let go.')}}
 export function closeGlider(){gear.glide=false;pl.vy=-1.5;pl.vx=pl.vz=0}
 export function fallHint(){if(!gear.hinted&&altitude()>4){gear.hinted=true;say(MOBILE?'Tap Jump in the air to open your glider':'Press Space in the air to open your glider')}}
 
@@ -67,12 +93,17 @@ export function glideStep(dt,mx,mz,run){
 /* visuals, camera feel and sound */
 let fovNow=70;
 export function updateGear(dt,T){
+  rig.position.set(pl.x,pl.y,pl.z);rig.rotation.set(0,pl.yaw,0);hands.rotation.set(pl.pitch,0,0);
   wing.visible=gear.glide;scooter.visible=gear.scoot&&pl.swim;
   if(!gear.glide)gear.bank+=(0-gear.bank)*Math.min(1,dt*4);
-  if(gear.glide){wing.rotation.z=-gear.bank*.4+Math.sin(T*1.7)*.015;wing.position.y=1.75+Math.sin(T*2.3)*.03}
+  if(gear.glide){openT=Math.min(1,openT+dt*1.4);const e=1-Math.pow(1-openT,3);
+    wing.scale.set(.3+.7*e,1,.5+.5*e);
+    /* the wing rises from behind on opening, swings out on the turn side, and sways gently */
+    pivot.rotation.set(.9*(1-e)+Math.sin(T*.9)*.02,0,gear.bank*.85+Math.sin(T*.6)*.015)}
+  {const yr=(pl.yaw-lastYawS)/Math.max(dt,1e-3);lastYawS=pl.yaw;gear.turn=(gear.turn||0)+(yr*.12-(gear.turn||0))*Math.min(1,dt*5)}
   const moving=Math.hypot(pl.vx,pl.vz);
-  if(scooter.visible){prop.rotation.z+=dt*30;prop.material.opacity=.35+.3*Math.min(1,moving/8);scooter.position.y=-.5+Math.sin(T*3)*.01}
-  if(scooter.visible&&!lamp){lamp=new THREE.SpotLight('#cff6ff',0,38,.5,.55,1.2);lamp.position.set(0,-.3,-.6);const tgt=new THREE.Object3D();tgt.position.set(0,-1,-10);camera.add(lamp,tgt);lamp.target=tgt}
+  if(scooter.visible){for(const p of props){p.blade.rotation.z+=dt*40;p.blade2.rotation.z=p.blade.rotation.z+Math.PI/2;p.core.material.opacity=.35+.55*Math.min(1,moving/12)}scooter.position.y=-.72+Math.sin(T*3)*.012;scooter.rotation.z=-clamp(gear.turn||0,-.3,.3)}
+  if(scooter.visible&&!lamp){lamp=new THREE.SpotLight('#cff6ff',0,38,.5,.55,1.2);lamp.position.set(0,0,-.7);const tgt=new THREE.Object3D();tgt.position.set(0,-.6,-10);scooter.add(lamp,tgt);lamp.target=tgt}
   if(lamp)lamp.intensity=scooter.visible?Math.PI*4:0;
   const fov=70+(gear.glide?clamp((gear.v-9)*.9,0,14):0)+(scooter.visible?clamp(moving*.6,0,7):0);
   if(Math.abs(fov-fovNow)>.05){fovNow+=(fov-fovNow)*Math.min(1,dt*3);camera.fov=fovNow;camera.updateProjectionMatrix()}

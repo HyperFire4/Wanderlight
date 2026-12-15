@@ -16,6 +16,7 @@ import {water} from './water.js';
 import {CELL,CHUNKS} from './helpers.js';
 import {SEAOBJ} from './placement.js';
 import {birds,motes} from './build.js';
+import {drawMinimap} from './minimap.js';
 import {gear,glideStep,canGlide,openGlider,closeGlider,fallHint,updateGear} from './gear.js';
 
 export function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
@@ -40,11 +41,11 @@ export function frame(){
     const swim=h<-1.35&&!(jet&&pl.y>=deck-.05)&&pl.y<SURF+.05;
     if(swim!==pl.swim){pl.swim=swim;{const b=$('scoot');if(b)b.style.display=swim&&MOBILE?'block':'none'}if(swim){pl.vy*=.25;if(pl.vy<-1){splash();buzz(120)}}$('dive').style.display=swim&&MOBILE?'block':'none';$('jump').textContent=swim?'Up':'Jump'}
     if(gear.glide){if(upEdge)closeGlider();else glideStep(dt,mx,mz,run)}
-    else if(swim){const sub=pl.y<-.45,sc=gear.scoot,spd=sc?(run?13:8.5):(run?5.4:3.1),dive=sub||pl.pitch<-.32;
+    else if(swim){const sub=pl.y<-.45,sc=gear.scoot,spd=sc?(run?24:15):(run?5.4:3.1),dive=sub||pl.pitch<-.32;
       const cp=dive?Math.cos(pl.pitch):1,spv=dive?Math.sin(pl.pitch):0;
       const tvx=(-sy*mz*cp+cy*mx)*spd,tvz=(-cy*mz*cp-sy*mx)*spd;let tvy=mz*spv*spd+((up?1:0)-(down?1:0))*spd*.85;
       if(sub&&!up&&!down&&Math.abs(mz)<.1)tvy+=.12;
-      const k=Math.min(1,dt*(sc?2.2:3));pl.vx+=(tvx-pl.vx)*k;pl.vz+=(tvz-pl.vz)*k;pl.vy+=(tvy-pl.vy)*Math.min(1,dt*4);
+      const k=Math.min(1,dt*(sc?1.6:3));pl.vx+=(tvx-pl.vx)*k;pl.vz+=(tvz-pl.vz)*k;pl.vy+=(tvy-pl.vy)*Math.min(1,dt*4);
       let nx=pl.x+pl.vx*dt,nz=pl.z+pl.vz*dt;if(Math.hypot(nx,nz)>440){nx=pl.x;nz=pl.z;pl.vx=pl.vz=0}
       pl.x=nx;pl.z=nz;pl.y+=pl.vy*dt;
       const fl=H(pl.x,pl.z)+.6;if(pl.y<fl){pl.y=fl;pl.vy=Math.max(pl.vy,0)}
@@ -82,6 +83,6 @@ export function frame(){
       if(y>pl.y+12)y=pl.y-4;if(y<pl.y-6)y=pl.y+8;a.setXYZ(i,x,y,z)}a.needsUpdate=true}
   if(ac&&started&&fno%15===0){const h=H(pl.x,pl.z);oceanG.gain.setTargetAtTime(clamp(1-(h-1)/26,.12,1)*.55,ac.currentTime,.5);
     windG.gain.setTargetAtTime(.06+clamp(h/40,0,1)*.2+(gear.glide?clamp(gear.v/40,0,.45):0),ac.currentTime,.3)}
-  if(STATE.ready){if(composer&&QUAL[qi].post)composer.render();else renderer.render(scene,camera)}
+  if(STATE.ready){if(composer&&QUAL[qi].post)composer.render();else renderer.render(scene,camera);if(started)drawMinimap()}
   requestAnimationFrame(frame);
 }

@@ -45,6 +45,6 @@ $('jump').addEventListener('touchend',()=>keys.BtnUp=false);
 $('jump').onclick=jump;
 $('dive').addEventListener('touchstart',e=>{e.preventDefault();keys.BtnDown=true});
 $('dive').addEventListener('touchend',()=>keys.BtnDown=false);
-export function toggleUI(){uiHidden=!uiHidden;['hud','hint','clock'].forEach(i=>$(i).classList.toggle('hidden',uiHidden));
+export function toggleUI(){uiHidden=!uiHidden;['hud','hint','clock','map'].forEach(i=>$(i).classList.toggle('hidden',uiHidden));
   $('dot').classList.toggle('hidden',uiHidden||document.pointerLockElement!==cvs)}
 $('photo').onclick=toggleUI;

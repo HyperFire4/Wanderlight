@@ -46,7 +46,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="ptext"><b>Use your phone as a controller</b><span>Scan the code, or open <span id="padLink"></span> and enter <b id="padCode">······</b></span><span class="pstat" id="padStatus">Connecting…</span><span class="pnote">A gamepad also works: plug it in or pair it, then press A.</span></div>
     </div>
     <div class="keys" id="keys">
-      <span><b>W A S D</b>walk</span><span><b>Mouse</b>look</span><span><b>Shift</b>run</span><span><b>Space</b>jump / swim up</span><span><b>C</b>dive</span><span><b>Space in the air</b>glider</span><span><b>R</b>underwater scooter</span><span><b>T</b>pause time</span><span><b>H</b>hide interface</span><span><b>M</b>sound</span>
+      <span><b>W A S D</b>walk</span><span><b>Mouse</b>look</span><span><b>Shift</b>run</span><span><b>Space</b>jump / swim up</span><span><b>C</b>dive</span><span><b>Space in the air</b>glider</span><span><b>R</b>underwater scooter</span><span><b>N</b>map</span><span><b>T</b>pause time</span><span><b>H</b>hide interface</span><span><b>M</b>sound</span>
     </div>
   </div>
 </div>
@@ -64,6 +64,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media(max-width:640px){#clock{top:auto;bottom:16px;left:14px}#hud{gap:6px}#hud button{padding:6px 11px;font-size:13px;min-height:36px}#hint{bottom:56px}}
 #jump,#dive{position:fixed;right:22px;bottom:28px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:14px;display:none}
 #dive{bottom:110px}
+#map{position:fixed;left:14px;top:42px;border-radius:50%;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.35);transition:opacity .4s}
+@media(max-width:640px){#map{top:12px;left:12px}}
 #scoot{position:fixed;right:22px;bottom:192px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:13px;display:none}
 #scoot.on{background:#ffcf8f;color:#3b2a2a}
 </style>
@@ -75,6 +77,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button id="photo">Hide interface</button>
 </div>
 <div id="clock" class="hidden"></div>
+<canvas id="map" class="hidden" aria-label="Mini map. Click for the whole island"></canvas>
 <div id="dot" class="hidden"></div>
 <div id="hint" class="hidden">Click to look around · Esc to free the mouse</div>
 <div id="joy"><div id="knob"></div></div>
