@@ -46,13 +46,13 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="ptext"><b>Use your phone as a controller</b><span>Scan the code, or open <span id="padLink"></span> and enter <b id="padCode">······</b></span><span class="pstat" id="padStatus">Connecting…</span><span class="pnote">A gamepad also works: plug it in or pair it, then press A.</span></div>
     </div>
     <div class="keys" id="keys">
-      <span><b>W A S D</b>walk</span><span><b>Mouse</b>look</span><span><b>Shift</b>run</span><span><b>Space</b>jump / swim up</span><span><b>C</b>dive</span><span><b>Space in the air</b>glider</span><span><b>R</b>underwater scooter</span><span><b>N</b>map</span><span><b>T</b>pause time</span><span><b>H</b>hide interface</span><span><b>M</b>sound</span>
+      <span><b>W A S D</b>walk</span><span><b>Mouse</b>look</span><span><b>Shift</b>run</span><span><b>Space</b>jump / swim up</span><span><b>C</b>dive</span><span><b>Space in the air</b>glider</span><span><b>F</b>call or leave the dragon</span><span><b>V</b>dragon camera</span><span><b>R</b>underwater scooter</span><span><b>N</b>map</span><span><b>T</b>pause time</span><span><b>H</b>hide interface</span><span><b>M</b>sound</span>
     </div>
   </div>
 </div>
 
 <style>
-#hud{position:fixed;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 24px);transition:opacity .4s}
+#hud{position:fixed;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 200px);transition:opacity .4s}
 #hud button{background:rgba(30,27,58,.45);border:1px solid rgba(255,247,236,.3);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px;backdrop-filter:blur(6px)}
 #hud button:focus-visible,#go:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
 #hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);font-size:14px;opacity:.8;text-shadow:0 1px 8px rgba(0,0,0,.5);transition:opacity .6s;pointer-events:none;text-align:center;padding:0 16px}
@@ -61,18 +61,26 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dot{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(255,247,236,.7)}
 #joy{position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;border:2px solid rgba(255,247,236,.35);background:rgba(30,27,58,.2);pointer-events:none;display:none}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,247,236,.45)}
-@media(max-width:640px){#clock{top:auto;bottom:16px;left:14px}#hud{gap:6px}#hud button{padding:6px 11px;font-size:13px;min-height:36px}#hint{bottom:56px}}
+@media(max-width:900px){#clock{top:auto;bottom:16px;left:14px}#map{top:12px}}
+@media(max-width:640px){#clock{top:auto;bottom:16px;left:14px}#hud{gap:6px;max-width:calc(100vw - 140px)}#hud button{padding:6px 11px;font-size:13px;min-height:36px}#hint{bottom:56px}}
 #jump,#dive{position:fixed;right:22px;bottom:28px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:14px;display:none}
 #dive{bottom:110px}
 #map{position:fixed;left:14px;top:42px;border-radius:50%;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.35);transition:opacity .4s}
 @media(max-width:640px){#map{top:12px;left:12px}}
-#scoot{position:fixed;right:22px;bottom:192px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:13px;display:none}
-#scoot.on{background:#ffcf8f;color:#3b2a2a}
+#mounts{position:fixed;right:22px;bottom:192px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:12px;display:none}
+#mountMenu{position:fixed;right:12px;top:62px;display:none;flex-direction:column;gap:6px;padding:8px;border-radius:16px;background:rgba(30,27,58,.82);border:1px solid rgba(255,247,236,.25);backdrop-filter:blur(8px);z-index:6;min-width:230px}
+#mountMenu.open{display:flex}
+#mountMenu button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:0 10px;background:rgba(255,247,236,.06);border:1px solid rgba(255,247,236,.18);border-radius:12px;padding:10px 12px;min-height:52px}
+#mountMenu button:disabled{opacity:.45}
+#mountMenu small{grid-column:1;opacity:.75;font-size:12px}
+#mountMenu i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;opacity:.6;font-size:12px;border:1px solid rgba(255,247,236,.3);border-radius:6px;padding:2px 7px}
+@media(max-width:640px){#mountMenu{top:auto;bottom:270px;right:16px}#mountMenu i{display:none}}
 </style>
 <div id="hud" class="hidden">
   <button id="time">Time: Golden hour</button>
   <button id="q">Quality: Medium</button>
   <button id="snd">Sound: on</button>
+  <button id="mountsBtn">Mounts</button>
   <button id="phoneBtn">Phone</button>
   <button id="photo">Hide interface</button>
 </div>
@@ -83,7 +91,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="joy"><div id="knob"></div></div>
 <button id="jump" aria-label="Jump">Jump</button>
 <button id="dive" aria-label="Dive">Dive</button>
-<button id="scoot" aria-label="Underwater scooter">Scooter</button>
+<button id="mounts" aria-label="Mounts">Mounts</button>
+<div id="mountMenu" role="menu" aria-label="Mounts">
+  <button id="mDragon" role="menuitem"><b>Dragon</b><small>Call Nila</small><i>F</i></button>
+  <button id="mScoot" role="menuitem"><b>Sea scooter</b><small>Use in the water</small><i>R</i></button>
+  <button id="mView" role="menuitem"><b>Camera</b><small>Riding view</small><i>V</i></button>
+</div>
 <div id="padPanel"><div class="pinner"><canvas id="padQR2" width="148" height="148" aria-label="QR code to open the phone controller"></canvas>
   <div class="ptext"><b>Phone controller</b><span>Scan with your phone to connect</span><span class="pstat" id="padStatus2"></span><button id="padClose">Close</button></div></div></div>
 <div id="toast" role="status"></div>

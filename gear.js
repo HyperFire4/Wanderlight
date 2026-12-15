@@ -1,7 +1,8 @@
 /* Travel gear: a paraglider for flying off high ground, and an underwater scooter for fast diving */
 import * as THREE from 'three';
 import {camera,scene} from './scene.js';
-import {H,PEAK} from './island.js';
+import {H,PEAK,WORLD_R} from './island.js';
+import {pushOut,surfaceBelow} from './solids.js';
 import {JET,onJetty} from './worldplan.js';
 import {pl,SURF} from './player.js';
 import {ac,master,soundOn} from './audio.js';
@@ -81,12 +82,12 @@ export function glideStep(dt,mx,mz,run){
   let vy=-1.55-Math.max(0,-pl.pitch)*gear.v*.5+Math.max(0,pl.pitch)*.9;
   const dp=Math.hypot(pl.x-PEAK.x,pl.z-PEAK.z);vy+=2.6*Math.exp(-dp*dp/(2*45*45));
   let nx=pl.x-sy*gear.v*dt,nz=pl.z-cy*gear.v*dt;const r=Math.hypot(nx,nz);
-  if(r>425){const want=Math.atan2(nx,nz);pl.yaw+=Math.sign(Math.sin(want-pl.yaw))*dt*1.4}
-  if(r<440){pl.x=nx;pl.z=nz}
+  if(r>WORLD_R-15){const want=Math.atan2(nx,nz);pl.yaw+=Math.sign(Math.sin(want-pl.yaw))*dt*1.4}
+  if(r<WORLD_R){pl.x=nx;pl.z=nz}
   pl.vx=-sy*gear.v;pl.vz=-cy*gear.v;pl.y+=vy*dt;pl.vy=vy;
   const yr=(pl.yaw-gear.lastYaw)/Math.max(dt,1e-3);gear.lastYaw=pl.yaw;gear.bank+=(clamp(-yr*.22,-.45,.45)-gear.bank)*Math.min(1,dt*3);
-  const h=H(pl.x,pl.z),deck=onJetty(pl.x,pl.z)?JET.y+.07:-99,ground=Math.max(h,deck);
-  if(ground>-1.35&&pl.y-1.7<=ground+.15){gear.glide=false;pl.y=ground+1.7;pl.vy=0;pl.ground=true;pl.vx=pl.vz=0;say('Landed')}
+  const h=H(pl.x,pl.z),deck=onJetty(pl.x,pl.z)?JET.y+.07:-99,sf=surfaceBelow(pl.x,pl.z,pl.y-1.2),ground=Math.max(h,deck,sf);pushOut(pl,.6);
+  if((ground>-1.35||sf>-1e9)&&pl.y-1.7<=ground+.15){gear.glide=false;pl.y=ground+1.7;pl.vy=0;pl.ground=true;pl.vx=pl.vz=0;say('Landed')}
   else if(ground<=-1.35&&pl.y<=SURF+.5){gear.glide=false;pl.vy=-2.5}
 }
 

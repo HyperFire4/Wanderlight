@@ -4,6 +4,8 @@ import {FLOWER,LEAF,LEAFF,PALMTEX,canvasTex,foliage,frondTex,jit,merge,plant,sca
 import {P,plan} from './natureplan.js';
 import {scene} from './scene.js';
 import {ISLES,isleH,terrainMesh} from './terrain.js';
+import {Hproc} from './terrainfn.js';
+import {buildSkyworld} from './skyworld.js';
 import {C,DETAIL,MOBILE,fbm,rnd,status} from './util.js';
 import {DIR,H,slope} from './island.js';
 import {makeWater} from './water.js';
@@ -18,7 +20,12 @@ export const steps=[
  ['Shaping the world',()=>initHeightfield(MOBILE?640:900,p=>status('Shaping the world… '+Math.round(p*100)+'%'))],
  ['Planning the island',plan],
  ['Raising the island',()=>{scene.add(terrainMesh(900,MOBILE?260:420,H,0,0,true));scene.add(makeWater())}],
- ['Drawing the far shores',()=>{for(const[cx,cz,r,ht]of ISLES)scene.add(terrainMesh(r*2.4,MOBILE?40:64,(x,z)=>isleH(x,z,cx,cz,r,ht),cx,cz))}],
+ ['Drawing the far shores',()=>{
+   /* the deep seabed of the wider world; it dips under Kinara's own terrain and under the outer islands */
+   const inIsle=(x,z)=>ISLES.some(([cx,cz,r])=>Math.hypot(x-cx,z-cz)<r*1.15);
+   scene.add(terrainMesh(3000,MOBILE?150:230,(x,z)=>Math.abs(x)<446&&Math.abs(z)<446?H(x,z)-4:Hproc(x,z)-(inIsle(x,z)?3:0),0,0));
+   for(const[cx,cz,r,ht]of ISLES)scene.add(terrainMesh(r*2.4,MOBILE?40:64,(x,z)=>Math.max(isleH(x,z,cx,cz,r,ht),Hproc(x,z)),cx,cz))}],
+ ['Raising the sky stacks and floating islands',buildSkyworld],
  ['Planting the forest',()=>{
    plant([{geo:pineGeo(false),...plainLeaf()}],P.pine,{scale:()=>rnd(.75,1.3)});
    plant([{geo:pineGeo(true),...plainLeaf()}],P.pineT,{scale:()=>rnd(.8,1.35)});

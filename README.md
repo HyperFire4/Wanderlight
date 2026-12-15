@@ -8,6 +8,9 @@ A first-person 3D exploration game that runs in the browser. No missions, no sco
 
 - **Glider:** jump or step off high ground, then press Space (or Jump) in the air. Look down to speed up, look up to slow down, A/D to turn. Rising air near the peak lifts you. Press Space again to let go. The wing flies about 7 m overhead, so look up to see it.
 - **Underwater scooter:** R key, the Scooter button on mobile or the phone controller, or LB on a gamepad. Works in the water (about 15 m/s, 24 m/s with run).
+- **Mounts menu:** the Mounts button (top right, or the round button on mobile and the phone controller) lists every ride.
+- **Dragon (Nila):** press F, or pick Dragon in Mounts, and she flies to you from anywhere, even mid-glide or while swimming. Look to steer, W faster, S slower, Shift to sprint, Space to climb (or take off when on the ground or water), C to dive or land. She walks on the ground and on the sky islands, and dives into the sea. V switches between the riding view and a chase camera. F again to get off; in the air you can open your glider. Gamepad: LB dragon, D-pad down scooter, right-stick click camera.
+- **The Skyward Reaches:** the world now reaches about 1350 m out. Around Kinara stand sea stacks, three giant stone arches and floating islands with waterfalls. Stack tops and the big floating islands can be landed on; the small rocks and the far horizon are scenery.
 - **Mini map:** top-left, turns with you. Click it or press N for the whole island.
 
 | Action | Computer | Phone |

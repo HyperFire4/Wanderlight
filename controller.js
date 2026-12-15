@@ -59,7 +59,10 @@ function hold(id,key,onPress){const b=$(id);
   b.addEventListener('pointerdown',e=>{e.preventDefault();(()=>{try{b.setPointerCapture(e.pointerId)}catch(_){}})();b.classList.add('down');st[key]=true;onPress&&onPress();if(navigator.vibrate)navigator.vibrate(12)});
   const up=()=>{b.classList.remove('down');st[key]=false};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}
 hold('bJump','up',()=>send({t:'jump'}));hold('bDive','down');
-$('bTime').onclick=()=>send({t:'preset'});$('bScoot').onclick=()=>send({t:'scoot'});$('bPhoto').onclick=()=>send({t:'photo'});$('bSound').onclick=()=>send({t:'sound'});
+$('bTime').onclick=()=>send({t:'preset'});const sheet=(o)=>{$('sheet').classList.toggle('open',o);$('bMounts').classList.toggle('on',o)};
+$('bMounts').onclick=()=>{sheet(!$('sheet').classList.contains('open'));if(navigator.vibrate)navigator.vibrate(10)};
+for(const id of['stick','lookpad'])$(id).addEventListener('pointerdown',()=>sheet(false));
+for(const [id,k] of [['sDragon','dragon'],['sScoot','scooter'],['sView','view']])$(id).onclick=()=>{send({t:'ride',k});sheet(false);if(navigator.vibrate)navigator.vibrate(15)};$('bPhoto').onclick=()=>send({t:'photo'});$('bSound').onclick=()=>send({t:'sound'});
 $('bStart').onclick=()=>{send({t:'start'});$('startBar').classList.add('hide')};
 
 /* tilt to look (gyroscope) */

@@ -1,6 +1,10 @@
 import {initMinimap} from './minimap.js';
 import {RUINS} from './placement.js';
 import {initGear,gear} from './gear.js';
+import {initDragon,dragonState,callDragon,ride} from './dragon.js';
+import {initMounts} from './mounts.js';
+import {SKY} from './skyworld.js';
+import {SOLIDS,surfaceBelow} from './solids.js';
 import {initRemote,notifyStarted} from './remote.js';
 import {STATE,renderer,scene,camera} from './scene.js';
 import {steps} from './build.js';
@@ -27,8 +31,10 @@ updateTime(0);
 requestAnimationFrame(frame);
 initRemote();
 initGear();
+initDragon();
+initMounts();
 build();
 $('go').onclick=()=>{if(!ready)return;setStarted(true);notifyStarted();$('start').classList.add('gone');
-  ['hud','hint','clock','map'].forEach(i=>$(i).classList.remove('hidden'));if(MOBILE){$('jump').style.display='block';$('hint').textContent='Left thumb to walk · right thumb to look'}
+  ['hud','hint','clock','map'].forEach(i=>$(i).classList.remove('hidden'));if(MOBILE){$('jump').style.display='block';$('mounts').style.display='block';$('hint').textContent='Left thumb to walk · right thumb to look'}
   startAudio();setTimeout(()=>{if(!uiHidden)$('hint').classList.add('hidden')},9000)};
-window.__wl={gear,RUINS,reef,SITES,H,P,pl,JET,DIR,setTod:(t,a)=>{setTod(t);if(a){aurora.decided=true;aurora.has=true;aurora.start=0;aurora.v=1}else{aurora.v=0}},stopTime};
+window.__wl={gear,surfaceBelow,camera,renderer,scene,dragon:dragonState,callDragon,ride,SKY,SOLIDS,RUINS,reef,SITES,H,P,pl,JET,DIR,setTod:(t,a)=>{setTod(t);if(a){aurora.decided=true;aurora.has=true;aurora.start=0;aurora.v=1}else{aurora.v=0}},stopTime};

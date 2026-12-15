@@ -32,7 +32,12 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-s
 .lbl{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;font-size:13px;opacity:.55;pointer-events:none}
 #btns{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(56px,calc(env(safe-area-inset-bottom) + 44px));display:grid;grid-template-columns:auto auto;gap:14px;align-items:end}
 .big{width:84px;height:84px;border-radius:50%;border:2px solid var(--line);background:rgba(255,247,236,.08);font-size:15px;font-weight:600}
-#bScoot{width:70px;height:70px;font-size:13px}
+#bMounts{width:70px;height:70px;font-size:13px}
+#bMounts.on{background:var(--sun);color:#3b2a2a;border-color:var(--sun)}
+#sheet{position:fixed;right:calc(max(16px,env(safe-area-inset-right)) + 200px);bottom:max(56px,calc(env(safe-area-inset-bottom) + 44px));display:none;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:rgba(23,20,43,.95);border:1px solid var(--line);z-index:4;min-width:210px}
+#sheet.open{display:flex}
+#sheet button{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left;min-height:50px}
+#sheet small{display:block;opacity:.7;font-size:12px}
 .big:active,.big.down{background:var(--sun);color:#3b2a2a;border-color:var(--sun)}
 #gate{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:rgba(23,20,43,.92);text-align:center;z-index:5}
 #gate.hide{display:none}
@@ -63,9 +68,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-s
 <div id="stick"><div id="base"><div id="nub"></div></div><div class="lbl">Move · push fully to run</div></div>
 <div id="lookpad"><div class="lbl">Drag to look</div></div>
 <div id="btns">
-  <button class="big" id="bScoot">Scooter</button><span></span>
+  <button class="big" id="bMounts">Mounts</button><span></span>
   <button class="big" id="bDive">Dive</button>
   <button class="big" id="bJump">Jump</button>
+</div>
+<div id="sheet" role="menu" aria-label="Mounts">
+  <button id="sDragon" role="menuitem">Dragon<small>Call Nila, or get off</small></button>
+  <button id="sScoot" role="menuitem">Sea scooter<small>On or off, in the water</small></button>
+  <button id="sView" role="menuitem">Camera<small>Riding view or chase camera</small></button>
 </div>
 <div id="startBar" class="hide"><button class="cta" id="bStart">Start the game</button></div>
 <div id="ios"><p>For full screen on iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open the controller from that icon.</p><button class="chip" id="iosClose">OK</button></div>

@@ -1,6 +1,11 @@
 import {fbm,smooth,vn} from './noise.js';
 
 export const PEAK={x:-70,z:5}, KNOLL={x:32,z:58};
+/* outer islands: [x, z, radius, height] */
+export const ISLES=[[-430,-390,95,55],[390,-470,130,85],[540,-60,75,38],[-560,170,110,50],[120,-690,170,120],[-160,-560,80,44]];
+export function isleH(x,z,cx,cz,r,ht){const d=Math.hypot(x-cx,z-cz)/r;const m=1-smooth(.35,1,d+(fbm(x*.02,z*.02,3)-.5)*.5);return m*m*ht*(.6+.6*fbm(x*.015,z*.015,4))-3}
+/* the outer islands rise out of the deep seabed */
+export function islesAt(x,z,h){for(const [cx,cz,r,ht] of ISLES){const dx=x-cx,dz=z-cz;if(dx*dx+dz*dz<r*r*1.6){const v=isleH(x,z,cx,cz,r,ht);if(v>-2.9&&v>h)h=v}}return h}
 export function Hproc(x,z){
   const wx=x+(fbm(x*.004+10,z*.004)-.5)*120, wz=z+(fbm(x*.004,z*.004+20)-.5)*120;
   const d=Math.hypot(wx,wz*1.12)/190;

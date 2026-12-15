@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import {fbm,smooth,vn} from './util.js';
 
-import {Hproc,PEAK,KNOLL} from './terrainfn.js';
+import {Hproc,PEAK,KNOLL,islesAt} from './terrainfn.js';
 export {Hproc,PEAK,KNOLL};
+/* the explorable world now reaches about 1350 m from Kinara */
+export const WORLD_R=1350;
 /* heightfield: computed once in background workers, then every height query is a fast lookup */
 export const HE=450;let HG=null,HN=0,HC=1;
-export function H(x,z){if(!HG)return Hproc(x,z);
+export function H(x,z){return islesAt(x,z,Hgrid(x,z))}
+function Hgrid(x,z){if(!HG||x<-HE||x>HE||z<-HE||z>HE)return Hproc(x,z);
   let fx=(x+HE)/HC,fz=(z+HE)/HC;if(fx<0)fx=0;if(fz<0)fz=0;if(fx>HN-1.001)fx=HN-1.001;if(fz>HN-1.001)fz=HN-1.001;
   const i=fx|0,j=fz|0,tx=fx-i,tz=fz-j,k=j*HN+i,a=HG[k],b=HG[k+1],c=HG[k+HN],d=HG[k+HN+1];
   return (a+(b-a)*tx)*(1-tz)+(c+(d-c)*tx)*tz}

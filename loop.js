@@ -17,6 +17,9 @@ import {CELL,CHUNKS} from './helpers.js';
 import {SEAOBJ} from './placement.js';
 import {birds,motes} from './build.js';
 import {drawMinimap} from './minimap.js';
+import {ride,rideStep,rideCamera,updateDragon,floorAt} from './dragon.js';
+import {pushOut,surfaceBelow} from './solids.js';
+import {WORLD_R} from './island.js';
 import {gear,glideStep,canGlide,openGlider,closeGlider,fallHint,updateGear} from './gear.js';
 
 export function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
@@ -36,9 +39,11 @@ export function frame(){
     const run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(touch.mx,touch.mz)>.95||pad.run;
     const up=keys.Space||keys.BtnUp||pad.up,down=keys.KeyC||keys.KeyQ||keys.ControlLeft||keys.BtnDown||pad.down;
     const upEdge=up&&!pl.prevUp;pl.prevUp=up;
+    if(ride.on){rideStep(dt,mx,mz,run,up,down,upEdge);if(MOBILE){$('dive').style.display='block';$('jump').textContent='Up'}}
+    else{
     const sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw);
     const h=H(pl.x,pl.z),jet=onJetty(pl.x,pl.z),deck=JET.y+.07+1.7;
-    const swim=h<-1.35&&!(jet&&pl.y>=deck-.05)&&pl.y<SURF+.05;
+    const swim=h<-1.35&&!(jet&&pl.y>=deck-.05)&&pl.y<SURF+.05&&!(surfaceBelow(pl.x,pl.z,pl.y)>SURF-1.7);
     if(swim!==pl.swim){pl.swim=swim;{const b=$('scoot');if(b)b.style.display=swim&&MOBILE?'block':'none'}if(swim){pl.vy*=.25;if(pl.vy<-1){splash();buzz(120)}}$('dive').style.display=swim&&MOBILE?'block':'none';$('jump').textContent=swim?'Up':'Jump'}
     if(gear.glide){if(upEdge)closeGlider();else glideStep(dt,mx,mz,run)}
     else if(swim){const sub=pl.y<-.45,sc=gear.scoot,spd=sc?(run?24:15):(run?5.4:3.1),dive=sub||pl.pitch<-.32;
@@ -46,25 +51,28 @@ export function frame(){
       const tvx=(-sy*mz*cp+cy*mx)*spd,tvz=(-cy*mz*cp-sy*mx)*spd;let tvy=mz*spv*spd+((up?1:0)-(down?1:0))*spd*.85;
       if(sub&&!up&&!down&&Math.abs(mz)<.1)tvy+=.12;
       const k=Math.min(1,dt*(sc?1.6:3));pl.vx+=(tvx-pl.vx)*k;pl.vz+=(tvz-pl.vz)*k;pl.vy+=(tvy-pl.vy)*Math.min(1,dt*4);
-      let nx=pl.x+pl.vx*dt,nz=pl.z+pl.vz*dt;if(Math.hypot(nx,nz)>440){nx=pl.x;nz=pl.z;pl.vx=pl.vz=0}
-      pl.x=nx;pl.z=nz;pl.y+=pl.vy*dt;
+      let nx=pl.x+pl.vx*dt,nz=pl.z+pl.vz*dt;if(Math.hypot(nx,nz)>WORLD_R){nx=pl.x;nz=pl.z;pl.vx=pl.vz=0}
+      pl.x=nx;pl.z=nz;pl.y+=pl.vy*dt;pushOut(pl,.5);
       const fl=H(pl.x,pl.z)+.6;if(pl.y<fl){pl.y=fl;pl.vy=Math.max(pl.vy,0)}
       if(pl.y>SURF){pl.y=SURF;pl.vy=Math.min(pl.vy,0)}
       pl.ground=false;pl.bob+=dt*(len>.1?3:1.4);
     }else{
       const sp=(run?9:4.2)*dt;pl.vx=pl.vz=0;
-      let nx=pl.x+(-sy*mz+cy*mx)*sp,nz=pl.z+(-cy*mz-sy*mx)*sp;if(Math.hypot(nx,nz)>440){nx=pl.x;nz=pl.z}
-      pl.x=nx;pl.z=nz;
-      const hh=H(pl.x,pl.z),onj=onJetty(pl.x,pl.z)&&pl.y>=deck-.4,gy=(onj?JET.y+.07:hh)+1.7,stand=hh>-1.35||onj;
+      let nx=pl.x+(-sy*mz+cy*mx)*sp,nz=pl.z+(-cy*mz-sy*mx)*sp;if(Math.hypot(nx,nz)>WORLD_R){nx=pl.x;nz=pl.z}
+      pl.x=nx;pl.z=nz;pushOut(pl,.45);
+      const hh=H(pl.x,pl.z),onj=onJetty(pl.x,pl.z)&&pl.y>=deck-.4,sf=surfaceBelow(pl.x,pl.z,pl.y-1.1),gy=Math.max((onj?JET.y+.07:hh),sf)+1.7,stand=hh>-1.35||onj||sf>-1e9;
       pl.vy-=12*dt;pl.y+=pl.vy*dt;
       if(stand&&pl.y<=gy){if(gy-pl.y>.3&&pl.vy<=0)pl.y+=(gy-pl.y)*Math.min(1,dt*6);else pl.y=gy;pl.vy=0;pl.ground=true}else if(!stand)pl.ground=false;
       if(len>.1&&pl.ground)pl.bob+=dt*(run?13:9);
       if(!pl.ground){fallHint();if(upEdge&&canGlide())openGlider()}
     }
+    }
     adapt(dt);
   }else{pl.yaw+=dt*.012}
   camera.position.set(pl.x,pl.y+(pl.swim?(pl.y>SURF-.1?Math.sin(T*1.3)*.09:Math.sin(pl.bob)*.04):Math.sin(pl.bob)*.045),pl.z);
   camera.rotation.set(0,0,0);camera.rotateY(pl.yaw);camera.rotateX(pl.pitch);if(gear.bank)camera.rotateZ(gear.bank);
+  if(ride.on&&ride.roll)camera.rotateZ(ride.roll);
+  updateDragon(dt,T);rideCamera();
   updateGear(dt,T);
   sky.position.copy(camera.position);if(near)near.userData.U.uCam.value.copy(camera.position);
   if(water)water.position.set(Math.round(pl.x/4)*4,0,Math.round(pl.z/4)*4);

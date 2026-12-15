@@ -1,4 +1,4 @@
-import {toggleScooter} from './gear.js';
+import {rideAction} from './mounts.js';
 import {DIR,H,KNOLL} from './island.js';
 import {JET,onJetty} from './worldplan.js';
 import {toggleSound} from './audio.js';
@@ -17,7 +17,7 @@ export function setStarted(v){started=v}
 export const jump=()=>{if(pl.ground){pl.vy=4.6;pl.ground=false}};
 addEventListener('keydown',e=>{keys[e.code]=true;
   if(!started)return;
-  if(e.code==='KeyH')toggleUI();if(e.code==='KeyM')toggleSound();if(e.code==='KeyT')toggleTime();if(e.code==='KeyR')toggleScooter();
+  if(e.code==='KeyH')toggleUI();if(e.code==='KeyM')toggleSound();if(e.code==='KeyT')toggleTime();if(e.code==='KeyR')rideAction('scooter');if(e.code==='KeyF')rideAction('dragon');if(e.code==='KeyV')rideAction('view');
   if(e.code==='Space'){jump();e.preventDefault()}if(e.code==='ControlLeft')e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.code]=false});
 export const cvs=renderer.domElement;
@@ -39,7 +39,6 @@ cvs.addEventListener('touchmove',e=>{for(const t of e.changedTouches){
 export const tend=e=>{for(const t of e.changedTouches){if(touch.move&&t.identifier===touch.move.id){touch.move=null;touch.mx=touch.mz=0;joy.style.display='none'}if(touch.look&&t.identifier===touch.look.id)touch.look=null}};
 cvs.addEventListener('touchend',tend);
 cvs.addEventListener('touchcancel',tend);
-{const sb=$('scoot');if(sb)sb.addEventListener('click',()=>toggleScooter())}
 $('jump').addEventListener('touchstart',e=>{e.preventDefault();jump();keys.BtnUp=true});
 $('jump').addEventListener('touchend',()=>keys.BtnUp=false);
 $('jump').onclick=jump;

@@ -37,5 +37,4 @@ export function terrainMesh(size,seg,fn,cx=0,cz=0,island=false){
      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.08,1.04,.86),smoothstep(.55,.8,n1)*.6);`)};
   const m=new THREE.Mesh(g,mt);m.position.set(cx,0,cz);m.receiveShadow=true;return m;
 }
-export const ISLES=[[-430,-390,95,55],[390,-470,130,85],[540,-60,75,38],[-560,170,110,50],[120,-690,170,120],[-160,-560,80,44]];
-export function isleH(x,z,cx,cz,r,ht){const d=Math.hypot(x-cx,z-cz)/r;const m=1-smooth(.35,1,d+(fbm(x*.02,z*.02,3)-.5)*.5);return m*m*ht*(.6+.6*fbm(x*.015,z*.015,4))-3}
+export {ISLES,isleH} from './terrainfn.js';

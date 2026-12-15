@@ -8,7 +8,7 @@ async function getIce(){try{const ctl=new AbortController();const t=setTimeout((
 
 import QRCode from 'qrcode';
 import {openRelay} from './relay.js';
-import {toggleScooter} from './gear.js';
+import {rideAction} from './mounts.js';
 import {$,clamp} from './util.js';
 import {look,jump,keys,toggleUI,started} from './player.js';
 import {toggleTime} from './time.js';
@@ -38,7 +38,8 @@ function onData(d,via){if(!d||typeof d!=='object')return;
   if(d.t==='in'){remote.mx=clamp(+d.mx||0,-1,1);remote.mz=clamp(+d.mz||0,-1,1);remote.run=!!d.run;remote.up=!!d.up;remote.down=!!d.down;
     if(d.lx||d.ly)look(clamp(+d.lx||0,-400,400),clamp(+d.ly||0,-400,400));merge()}
   else if(d.t==='jump')jump();
-  else if(d.t==='scoot')toggleScooter();
+  else if(d.t==='scoot')rideAction('scooter');
+  else if(d.t==='ride'&&['dragon','scooter','view'].includes(d.k))rideAction(d.k);
   else if(d.t==='start')startGame();
   else if(d.t==='time')toggleTime();
   else if(d.t==='photo')toggleUI();
@@ -83,7 +84,9 @@ export function pollGamepads(dt){
   if(edge(0)){if(!started)startGame();else jump()}
   if(edge(9))startGame();
   if(edge(3))toggleTime();
-  if(edge(4))toggleScooter();
+  if(edge(4))rideAction('dragon');
+  if(edge(13))rideAction('scooter');
+  if(edge(11))rideAction('view');
   if(edge(8))toggleUI();
   if(edge(2)){const t=$('time');if(t&&started)t.click()}
   merge();

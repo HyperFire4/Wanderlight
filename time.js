@@ -33,7 +33,7 @@ export function updateTime(dt){
   const night=smooth(-.02,-.16,e);W.night.value=night;W.sunVis.value=smooth(-.06,.02,e);
   keyAt(e,'H',W.sH.value);keyAt(e,'M',W.sM.value);keyAt(e,'Z',W.sZ.value);keyAt(e,'cl',W.cloud.value);W.cloudAmt.value=keyAt(e,'ca');
   keyAt(e,'fog',FOG);keyAt(e,'wd',W.deep.value);W.skyRef.value.copy(W.sH.value).lerp(W.sM.value,.25);
-  const fd=keyAt(e,'fd');scene.fog.density=FOGD.value=fd;W.warm.value=keyAt(e,'wm');
+  const fd=keyAt(e,'fd')*.55;scene.fog.density=FOGD.value=fd;   // thinner haze so the far stacks and arches showW.warm.value=keyAt(e,'wm');
   W.shal.value.set('#5cc4b2').lerp(tmpC.set('#0e3d4c'),night*.9).lerp(tmpC.set('#e08a6a'),smooth(.25,.08,e)*(1-night)*.25);
   keyAt(e,'hs',hemi.color);keyAt(e,'hg',hemi.groundColor);hemi.intensity=keyAt(e,'hi');
   const useSun=e>-.04,dir=useSun?s:W.moon.value;W.light.value.copy(dir);
