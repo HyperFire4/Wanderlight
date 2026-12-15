@@ -62,3 +62,7 @@ All source files sit at the top level so the repository can be updated with a si
 The world is generated procedurally at start-up. Terrain heights are computed in background Web Workers, and shaders are compiled before the start button appears, so the page stays responsive while loading.
 
 Built with [three.js](https://threejs.org/) and [Vite](https://vite.dev/).
+
+## Credits
+
+- Dragon model: [Demon_dragon](https://sketchfab.com/endlessvoidmc) by endlessvoidmc, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Recoloured red, gold and black, simplified and compressed for the web (`public/nila.glb`).

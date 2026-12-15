@@ -1,6 +1,8 @@
 /* Nila, the indigo dragon: called from anywhere, flies, walks, lands on sky islands and dives into the sea.
    The body is a tube rebuilt every frame along an animated spine; wings are bones with a membrane between them. */
 import * as THREE from 'three';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {camera,scene} from './scene.js';
 import {H,WORLD_R} from './island.js';
 import {JET,onJetty} from './worldplan.js';
@@ -82,6 +84,33 @@ export function initDragon(){
   void foot;
 }
 
+/* ---------- the animated model: "Demon_dragon" by endlessvoidmc (CC BY 4.0), recoloured red, gold and black ---------- */
+const GLB={ready:false,loading:null,root:null,mixer:null,act:{},cur:null,seatBone:null,scale:32};
+export function loadDragonModel(){if(GLB.loading)return GLB.loading;
+  GLB.loading=new Promise(res=>{const l=new GLTFLoader();l.setMeshoptDecoder(MeshoptDecoder);
+    l.load('./nila.glb',g=>{try{const m=g.scene,S=GLB.scale;m.scale.setScalar(S);m.rotation.y=Math.PI;m.position.y=-BODY_H;
+        const mat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:28,specular:new THREE.Color('#3a2a14'),side:THREE.DoubleSide});
+        m.traverse(o=>{if(o.isMesh){if(o.material.aoMap){mat.aoMap=o.material.aoMap;mat.aoMapIntensity=.8}o.material=mat;o.castShadow=true;o.frustumCulled=false}
+          if(o.isBone&&/^spine_08/.test(o.name))GLB.seatBone=o});
+        /* the clips lift the whole body with the pelvis; keep the body where the physics puts it */
+        const clips=g.animations,base=clips.find(c=>c.name==='idle');const pv=c=>c.tracks.find(t=>/^pelvis.*\.position$/.test(t.name));
+        const b0=base&&pv(base);for(const c of clips){const t=pv(c);if(!t||!b0)continue;const dy=t.values[1]-b0.values[1],dz=t.values[2]-b0.values[2];
+          for(let i=0;i<t.values.length;i+=3){t.values[i+1]-=dy;t.values[i+2]-=dz}}
+        GLB.mixer=new THREE.AnimationMixer(m);for(const c of clips)GLB.act[c.name]=GLB.mixer.clipAction(c);
+        grp.add(m);GLB.root=m;GLB.ready=true;
+        for(const o of [tube,spikes,head])o.visible=false;for(const w of wings){w.mem.visible=false;w.claw.visible=false;w.bones.forEach(b=>b.visible=false)}
+        for(const l of legs){l.foot.visible=false;l.b.forEach(b=>b.visible=false)}
+      }catch(e){console.error(e)}res()},undefined,e=>{console.error('dragon model',e);res()})});
+  return GLB.loading}
+function playClip(name,ts){const a=GLB.act[name];if(!a)return;a.timeScale+=(ts-a.timeScale)*.1;
+  if(GLB.cur===a)return;a.reset().setEffectiveWeight(1).fadeIn(.4).play();if(GLB.cur)GLB.cur.fadeOut(.4);GLB.cur=a}
+function animateModel(dt){
+  const spd=Math.hypot(D.vx,D.vz);
+  if(D.mode==='walk'){if(spd>1.2)playClip('running',clamp(spd/11,.45,1.5));else playClip('idle',1)}
+  else if(D.mode==='swim')playClip('running',.45);
+  else{const climb=D.mode==='fly'?(tFlapAmp>.9?1.35:D.pitch<-.3?.55:1):1.1;playClip('flying',climb)}
+  GLB.mixer.update(dt)}
+
 /* ---------- pose ---------- */
 const v1=new THREE.Vector3(),v2=new THREE.Vector3(),v3=new THREE.Vector3();
 function spine(t){
@@ -154,6 +183,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 export function callDragon(){
   if(ride.on){dismount();return}
+  if(!GLB.ready&&!GLB.failed){say(NAME+' is waking up…');loadDragonModel().then(()=>{GLB.failed=!GLB.ready;callDragon()});return}
   if(D.mode==='arrive'){say(NAME+' is on the way');return}
   const back=pl.yaw+Math.PI+(Math.random()-.5)*1.2;
   D.x=pl.x-Math.sin(back)*-150;D.z=pl.z-Math.cos(back)*-150;D.y=Math.max(pl.y+60,80);D.mode='arrive';D.v=34;D.fold=0;D.legs=0;D.t=0;grp.visible=true;
@@ -247,7 +277,9 @@ export function rideStep(dt,mx,mz,run,up,down,upEdge){
   place();seat(_a);pl.x=_a.x;pl.y=_a.y;pl.z=_a.z;pl.swim=false;pl.ground=false;pl.vy=0;ride.roll=D.roll*.6}
 function place(){grp.position.set(D.x,D.y,D.z);grp.rotation.set(D.pitch*(D.mode==='walk'?1:.85),D.yaw,D.roll,'YXZ');grp.updateMatrixWorld()}
 const SEAT=new THREE.Vector3(0,3.0,-2.7);
-function seat(out){return out.copy(SEAT).applyEuler(grp.rotation).add(grp.position)}
+const _s=new THREE.Vector3();
+function seat(out){if(GLB.ready&&GLB.seatBone){GLB.seatBone.getWorldPosition(_s);out.set(0,1.9,-.6).applyEuler(grp.rotation).add(_s);seat.y=(seat.y??out.y)+(out.y-(seat.y??out.y))*.25;out.y=seat.y;return out}
+  return out.copy(SEAT).applyEuler(grp.rotation).add(grp.position)}
 
 /* called every frame: animation and the unmounted behaviours */
 export function updateDragon(dt,T){
@@ -258,7 +290,7 @@ export function updateDragon(dt,T){
   const prev=Math.sin(D.ph);D.ph+=dt*Math.PI*2*.55*tRate;const now=Math.sin(D.ph);if(prev>0&&now<=0&&D.flapAmp>.3&&D.mode!=='walk')flapSound();
   D.flap=Math.sin(D.ph)*.75*D.flapAmp+.08*(1-D.fold);
   place();
-  pose(T);
+  if(GLB.ready)animateModel(dt);else pose(T);
   eyeMat.color.setHSL(.53,.9,.72+.08*Math.sin(T*2))}
 
 /* camera for riding: first person between the shoulders, or a chase camera that orbits with the look direction */
@@ -266,6 +298,5 @@ export function rideCamera(){if(!ride.on)return;
   if(ride.view===1){const cp=Math.cos(pl.pitch),dist=26;v1.set(Math.sin(pl.yaw)*cp,-Math.sin(pl.pitch),Math.cos(pl.yaw)*cp);
     const tgt=v2.set(D.x,D.y+3,D.z);camera.position.copy(tgt).addScaledVector(v1,dist);
     const g=floorAt(camera.position.x,camera.position.z,camera.position.y)+1.5;if(camera.position.y<g&&D.mode!=='swim')camera.position.y=g;
-    camera.lookAt(tgt);head.visible=true}
-  else{head.visible=true}}
+    camera.lookAt(tgt)}}
 export function dragonInfo(){return {on:D.mode!=='off',x:D.x,z:D.z,yaw:D.yaw}}

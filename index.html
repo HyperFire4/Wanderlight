@@ -45,6 +45,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <canvas id="padQR" width="148" height="148" aria-label="QR code to open the phone controller"></canvas>
       <div class="ptext"><b>Use your phone as a controller</b><span>Scan the code, or open <span id="padLink"></span> and enter <b id="padCode">······</b></span><span class="pstat" id="padStatus">Connecting…</span><span class="pnote">A gamepad also works: plug it in or pair it, then press A.</span></div>
     </div>
+    <div class="credit">Dragon model: <a href="https://sketchfab.com/endlessvoidmc" target="_blank" rel="noopener">Demon_dragon by endlessvoidmc</a>, CC BY 4.0, recoloured</div>
     <div class="keys" id="keys">
       <span><b>W A S D</b>walk</span><span><b>Mouse</b>look</span><span><b>Shift</b>run</span><span><b>Space</b>jump / swim up</span><span><b>C</b>dive</span><span><b>Space in the air</b>glider</span><span><b>F</b>call or leave the dragon</span><span><b>V</b>dragon camera</span><span><b>R</b>underwater scooter</span><span><b>N</b>map</span><span><b>T</b>pause time</span><span><b>H</b>hide interface</span><span><b>M</b>sound</span>
     </div>
@@ -113,6 +114,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #padPanel .pinner{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:rgba(30,27,58,.8);border:1px solid rgba(255,247,236,.25);backdrop-filter:blur(8px)}
 #padPanel button{margin-top:6px;align-self:flex-start;background:transparent;border:1px solid rgba(255,247,236,.4);border-radius:999px;padding:5px 12px;font-size:13px}
 #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-80px);background:rgba(30,27,58,.85);border:1px solid rgba(255,247,236,.3);border-radius:999px;padding:8px 16px;font-size:14px;transition:transform .35s;pointer-events:none}
+.credit{font-size:11px;opacity:.6;margin-top:10px}.credit a{color:inherit}
 #toast.show{transform:translate(-50%,0)}
 </style>
 

@@ -1,7 +1,7 @@
 import {initMinimap} from './minimap.js';
 import {RUINS} from './placement.js';
 import {initGear,gear} from './gear.js';
-import {initDragon,dragonState,callDragon,ride} from './dragon.js';
+import {initDragon,dragonState,callDragon,ride,loadDragonModel} from './dragon.js';
 import {initMounts} from './mounts.js';
 import {SKY} from './skyworld.js';
 import {SOLIDS,surfaceBelow} from './solids.js';
@@ -36,5 +36,5 @@ initMounts();
 build();
 $('go').onclick=()=>{if(!ready)return;setStarted(true);notifyStarted();$('start').classList.add('gone');
   ['hud','hint','clock','map'].forEach(i=>$(i).classList.remove('hidden'));if(MOBILE){$('jump').style.display='block';$('mounts').style.display='block';$('hint').textContent='Left thumb to walk · right thumb to look'}
-  startAudio();setTimeout(()=>{if(!uiHidden)$('hint').classList.add('hidden')},9000)};
+  startAudio();setTimeout(()=>loadDragonModel(),4000);setTimeout(()=>{if(!uiHidden)$('hint').classList.add('hidden')},9000)};
 window.__wl={gear,surfaceBelow,camera,renderer,scene,dragon:dragonState,callDragon,ride,SKY,SOLIDS,RUINS,reef,SITES,H,P,pl,JET,DIR,setTod:(t,a)=>{setTod(t);if(a){aurora.decided=true;aurora.has=true;aurora.start=0;aurora.v=1}else{aurora.v=0}},stopTime};
