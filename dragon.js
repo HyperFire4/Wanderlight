@@ -84,6 +84,27 @@ export function initDragon(){
   void foot;
 }
 
+
+/* The model only ships with a run. Build a walk from it: one stride, smaller swings around the run's average pose,
+   and left and right limbs set half a stride apart so the feet alternate instead of galloping. */
+function makeWalk(run){const P=run.duration/10,N=32,dt=P/N,ip={};
+  const side=n=>{const m=n.match(/^([lr])_(hipClav|hip|knee|ankle|ball|toe\w*|dewclaw|clavicle|shoulderTwist|shoulder|forearm|hand\w*|finger\w*|wingFlap\w*)/);return m?{s:m[1],arm:/clav|shoulder|forearm|hand|finger|wingFlap/.test(m[2])&&!/hipClav/.test(m[2])}:null};
+  for(const t of run.tracks)ip[t.name]=t.createInterpolant();
+  const ev=(name,t)=>Array.from(ip[name].evaluate(((t%P)+P)%P));
+  const angleTrace=re=>{const tr=run.tracks.find(t=>re.test(t.name)&&t.name.endsWith('.quaternion'));if(!tr)return null;const q0=ev(tr.name,0);
+    return Array.from({length:N},(_,i)=>{const q=ev(tr.name,i*dt);return 2*Math.acos(Math.min(1,Math.abs(q[0]*q0[0]+q[1]*q0[1]+q[2]*q0[2]+q[3]*q0[3])))})};
+  const lag=(a,b)=>{if(!a||!b)return 0;let best=0,bv=-1e9;for(let k=0;k<N;k++){let s=0;for(let i=0;i<N;i++)s+=a[i]*b[(i+k)%N];if(s>bv){bv=s;best=k}}return best*dt};
+  const shiftLeg=lag(angleTrace(/^l_hip(?!Clav)/),angleTrace(/^r_hip(?!Clav)/))-P/2,shiftArm=lag(angleTrace(/^l_hand/),angleTrace(/^r_hand/))-P/2;
+  const tracks=[],times=new Float32Array(N+1);for(let i=0;i<=N;i++)times[i]=i*dt;
+  for(const tr of run.tracks){const sd=side(tr.name),isQ=tr.name.endsWith('.quaternion'),isP=tr.name.endsWith('.position');if(!isQ&&!isP)continue;
+    const off=sd&&sd.s==='r'?(sd.arm?shiftArm:shiftLeg):0,amp=sd?.55:/^(spine|neck|head|tail|hips|pelvis)/.test(tr.name)?.35:.5;
+    const samples=[];for(let i=0;i<=N;i++)samples.push(ev(tr.name,i*dt+off));
+    const W=isQ?4:3,mean=new Array(W).fill(0);for(let i=0;i<N;i++){const s=samples[i];const sg=isQ&&(s[0]*samples[0][0]+s[1]*samples[0][1]+s[2]*samples[0][2]+s[3]*samples[0][3])<0?-1:1;for(let k=0;k<W;k++)mean[k]+=s[k]*sg/N}
+    const vals=new Float32Array((N+1)*W);
+    for(let i=0;i<=N;i++){const s=samples[i];if(isQ){const a=new THREE.Quaternion(...mean).normalize(),b=new THREE.Quaternion(...s);a.slerp(b,amp);vals.set([a.x,a.y,a.z,a.w],i*4)}
+      else{const a=/^pelvis/.test(tr.name)?.3:amp;for(let k=0;k<3;k++)vals[i*3+k]=mean[k]+(s[k]-mean[k])*a}}
+    tracks.push(isQ?new THREE.QuaternionKeyframeTrack(tr.name,times,vals):new THREE.VectorKeyframeTrack(tr.name,times,vals))}
+  return new THREE.AnimationClip('walking',P,tracks)}
 /* ---------- the animated model: "Demon_dragon" by endlessvoidmc (CC BY 4.0), recoloured red, gold and black ---------- */
 const GLB={ready:false,loading:null,root:null,mixer:null,act:{},cur:null,seatBone:null,scale:32};
 export function loadDragonModel(){if(GLB.loading)return GLB.loading;
@@ -96,6 +117,7 @@ export function loadDragonModel(){if(GLB.loading)return GLB.loading;
         const clips=g.animations,base=clips.find(c=>c.name==='idle');const pv=c=>c.tracks.find(t=>/^pelvis.*\.position$/.test(t.name));
         const b0=base&&pv(base);for(const c of clips){const t=pv(c);if(!t||!b0)continue;const dy=t.values[1]-b0.values[1],dz=t.values[2]-b0.values[2];
           for(let i=0;i<t.values.length;i+=3){t.values[i+1]-=dy;t.values[i+2]-=dz}}
+        const runClip=clips.find(c=>c.name==='running');if(runClip){try{clips.push(makeWalk(runClip))}catch(e){console.error('walk',e)}}
         GLB.mixer=new THREE.AnimationMixer(m);for(const c of clips)GLB.act[c.name]=GLB.mixer.clipAction(c);
         grp.add(m);GLB.root=m;GLB.ready=true;
         for(const o of [tube,spikes,head])o.visible=false;for(const w of wings){w.mem.visible=false;w.claw.visible=false;w.bones.forEach(b=>b.visible=false)}
@@ -106,7 +128,7 @@ function playClip(name,ts){const a=GLB.act[name];if(!a)return;a.timeScale+=(ts-a
   if(GLB.cur===a)return;a.reset().setEffectiveWeight(1).fadeIn(.4).play();if(GLB.cur)GLB.cur.fadeOut(.4);GLB.cur=a}
 function animateModel(dt){
   const spd=Math.hypot(D.vx,D.vz);
-  if(D.mode==='walk'){if(spd>1.2)playClip('running',clamp(spd/11,.45,1.5));else playClip('idle',1)}
+  if(D.mode==='walk'){const walkClip=GLB.act.walking?'walking':'running';if(spd>11.5)playClip('running',clamp(spd/15,.7,1.3));else if(spd>1.2)playClip(walkClip,clamp(spd/9,.35,1.05));else playClip('idle',1)}
   else if(D.mode==='swim')playClip('running',.45);
   else{const climb=D.mode==='fly'?(tFlapAmp>.9?1.35:D.pitch<-.3?.55:1):1.1;playClip('flying',climb)}
   GLB.mixer.update(dt)}
