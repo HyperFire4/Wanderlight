@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {C,clamp,fbm,hash,smooth,vn} from './util.js';
 import {pathD,shadeAt} from './worldplan.js';
-import {slope} from './island.js';
+import {H,slope} from './island.js';
 import {CAUS,CAUSTIC,GLNOISE,TIME} from './scene.js';
 
 export const cA=new THREE.Color(),cB=new THREE.Color();
@@ -23,12 +23,20 @@ export function groundColor(h,sl,x,z,out,island){
   const j=(hash(x*.7,z*.3)-.5)*.05;out.r+=j;out.g+=j;out.b+=j*.5;
   return out;
 }
-export function terrainMesh(size,seg,fn,cx=0,cz=0,island=false){
+/* every terrain mesh keeps its heights, so movement can stand on exactly the triangles that are drawn */
+const MESHES=[];
+function meshAt(m,x,z){const half=m.size/2,fx=(x-m.cx+half)/m.step,fz=(z-m.cz+half)/m.step;if(fx<0||fz<0||fx>=m.seg||fz>=m.seg)return null;
+  const ix=fx|0,iz=fz|0,tx=fx-ix,tz=fz-iz,W=m.seg+1,h=m.h,a=h[iz*W+ix],d=h[iz*W+ix+1],b=h[(iz+1)*W+ix],c=h[(iz+1)*W+ix+1];
+  return tx+tz<=1?a+(d-a)*tx+(b-a)*tz:c+(b-c)*(1-tx)+(d-c)*(1-tz)}
+export function groundH(x,z){let g=null;for(const m of MESHES){if(m.kind==='isle')continue;const v=meshAt(m,x,z);if(v!==null){g=v;break}}
+  if(g===null)g=H(x,z);for(const m of MESHES){if(m.kind!=='isle')continue;const v=meshAt(m,x,z);if(v!==null&&v>g)g=v}return g}
+export function terrainMesh(size,seg,fn,cx=0,cz=0,island=false,kind='land'){
   const g=new THREE.PlaneGeometry(size,size,seg,seg);g.rotateX(-Math.PI/2);
   const p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color();
   for(let i=0;i<p.count;i++){const x=p.getX(i)+cx,z=p.getZ(i)+cz,h=fn(x,z);p.setY(i,h);
     groundColor(h,island?slope(x,z):.3,x,z,c,island);col.set([c.r,c.g,c.b],i*3)}
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
+  {const hs=new Float32Array(p.count);for(let i=0;i<p.count;i++)hs[i]=p.getY(i);MESHES.push({cx,cz,size,seg,step:size/seg,h:hs,kind});MESHES.sort((a,b)=>a.size-b.size)}
   const mt=new THREE.MeshLambertMaterial({vertexColors:true});
   if(island)mt.onBeforeCompile=sh=>{sh.uniforms.uTime=TIME;sh.uniforms.uCaus=CAUS;sh.vertexShader='varying vec3 vWP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz;');
     sh.fragmentShader='uniform float uTime,uCaus;varying vec3 vWP;\n'+GLNOISE+CAUSTIC+'\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n if(vWP.y<.3)totalEmissiveRadiance+=caus(vWP.xz)*uCaus*smoothstep(-40.,-.2,vWP.y)*(1.-smoothstep(-.2,.3,vWP.y))*vec3(.5,.72,.68);').replace('#include <color_fragment>',`#include <color_fragment>

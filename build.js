@@ -24,7 +24,7 @@ export const steps=[
    /* the deep seabed of the wider world; it dips under Kinara's own terrain and under the outer islands */
    const inIsle=(x,z)=>ISLES.some(([cx,cz,r])=>Math.hypot(x-cx,z-cz)<r*1.15);
    scene.add(terrainMesh(3000,MOBILE?150:230,(x,z)=>Math.abs(x)<446&&Math.abs(z)<446?H(x,z)-4:Hproc(x,z)-(inIsle(x,z)?3:0),0,0));
-   for(const[cx,cz,r,ht]of ISLES)scene.add(terrainMesh(r*2.4,MOBILE?40:64,(x,z)=>Math.max(isleH(x,z,cx,cz,r,ht),Hproc(x,z)),cx,cz))}],
+   for(const[cx,cz,r,ht]of ISLES)scene.add(terrainMesh(r*2.4,MOBILE?40:64,(x,z)=>Math.max(isleH(x,z,cx,cz,r,ht),Hproc(x,z)),cx,cz,false,'isle'))}],
  ['Raising the sky stacks and floating islands',buildSkyworld],
  ['Planting the forest',()=>{
    plant([{geo:pineGeo(false),...plainLeaf()}],P.pine,{scale:()=>rnd(.75,1.3)});

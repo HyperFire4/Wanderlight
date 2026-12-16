@@ -9,6 +9,7 @@ import {JET,onJetty} from './worldplan.js';
 import {pl,SURF} from './player.js';
 import {gear} from './gear.js';
 import {pushOut,surfaceBelow} from './solids.js';
+import {groundH} from './terrain.js';
 import {ac,master,soundOn,splash} from './audio.js';
 import {$,MOBILE,clamp} from './util.js';
 
@@ -19,7 +20,7 @@ export const dragonState=D;
 const BODY_H=2.4;   // height of the spine above the feet when standing
 
 /* highest ground or platform under a point */
-export function floorAt(x,z,y){let g=H(x,z);if(onJetty(x,z)&&y>JET.y-1)g=Math.max(g,JET.y+.07);const s=surfaceBelow(x,z,y);return s>g?s:g}
+export function floorAt(x,z,y){let g=groundH(x,z);if(onJetty(x,z)&&y>JET.y-1)g=Math.max(g,JET.y+.07);const s=surfaceBelow(x,z,y);return s>g?s:g}
 
 /* ---------- model ---------- */
 const N=MOBILE?44:64,M=MOBILE?10:14;
@@ -119,11 +120,25 @@ export function loadDragonModel(){if(GLB.loading)return GLB.loading;
           for(let i=0;i<t.values.length;i+=3){t.values[i+1]-=dy;t.values[i+2]-=dz}}
         const runClip=clips.find(c=>c.name==='running');if(runClip){try{clips.push(makeWalk(runClip))}catch(e){console.error('walk',e)}}
         GLB.mixer=new THREE.AnimationMixer(m);for(const c of clips)GLB.act[c.name]=GLB.mixer.clipAction(c);
-        grp.add(m);GLB.root=m;GLB.ready=true;
+        grp.add(m);GLB.root=m;GLB.ready=true;measureFeet();
         for(const o of [tube,spikes,head])o.visible=false;for(const w of wings){w.mem.visible=false;w.claw.visible=false;w.bones.forEach(b=>b.visible=false)}
         for(const l of legs){l.foot.visible=false;l.b.forEach(b=>b.visible=false)}
       }catch(e){console.error(e)}res()},undefined,e=>{console.error('dragon model',e);res()})});
   return GLB.loading}
+/* where her four feet stand, in her own frame: hind feet and the wing-hands she walks on */
+const FB=[];
+let FEET=[{x:-1.6,z:1.4,f:0},{x:1.6,z:1.4,f:0},{x:-2.2,z:-2.4,f:1},{x:2.2,z:-2.4,f:1}];
+function measureFeet(){try{const a=GLB.act.idle;if(a){a.play();GLB.mixer.update(0)}grp.updateMatrixWorld(true);const out=[],v=new THREE.Vector3();FB.length=0;
+  GLB.root.traverse(o=>{if(!o.isBone)return;const m=o.name.match(/^([lr])_(ball|hand)(?![A-Za-z])/);if(!m)return;o.getWorldPosition(v);grp.worldToLocal(v);out.push({x:v.x,z:v.z,f:m[2]==='hand'?1:0});FB.push({b:o,f:m[2]==='hand'?1:0,l:v.x<0})});
+  if(out.length===4)FEET=out}catch(e){console.error(e)}}
+/* ground under each foot: fit a plane to them so she stands level on slopes instead of sinking on the uphill side */
+const _fw=[];
+function groundFit(x,z,yaw,yRef){const c=Math.cos(yaw),s=Math.sin(yaw);let fr=0,hi=0,nf=0,nh=0,zf=0,zh=0,lt=0,rt=0,nl=0,nr=0,xl=0,xr=0,top=-1e9;
+  for(const f of FEET){const wx=x+f.x*c+f.z*s,wz=z-f.x*s+f.z*c,g=floorAt(wx,wz,yRef);top=Math.max(top,g);
+    if(f.f){fr+=g;nf++;zf+=f.z}else{hi+=g;nh++;zh+=f.z}if(f.x<0){lt+=g;nl++;xl+=f.x}else{rt+=g;nr++;xr+=f.x}}
+  fr/=nf||1;hi/=nh||1;zf/=nf||1;zh/=nh||1;lt/=nl||1;rt/=nr||1;xl/=nl||1;xr/=nr||1;
+  const pitch=Math.atan2(fr-hi,Math.max(1,zh-zf)),roll=Math.atan2(rt-lt,Math.max(1,xr-xl)),y0=hi+(fr-hi)*(0-zh)/(zf-zh||1);
+  return {y:y0,pitch:clamp(pitch,-.55,.55),roll:clamp(roll,-.4,.4),top}}
 function playClip(name,ts){const a=GLB.act[name];if(!a)return;a.timeScale+=(ts-a.timeScale)*.1;
   if(GLB.cur===a)return;a.reset().setEffectiveWeight(1).fadeIn(.4).play();if(GLB.cur)GLB.cur.fadeOut(.4);GLB.cur=a}
 function animateModel(dt){
@@ -131,7 +146,13 @@ function animateModel(dt){
   if(D.mode==='walk'){const walkClip=GLB.act.walking?'walking':'running';if(spd>11.5)playClip('running',clamp(spd/15,.7,1.3));else if(spd>1.2)playClip(walkClip,clamp(spd/9,.35,1.05));else playClip('idle',1)}
   else if(D.mode==='swim')playClip('running',.45);
   else{const climb=D.mode==='fly'?(tFlapAmp>.9?1.35:D.pitch<-.3?.55:1):1.1;playClip('flying',climb)}
-  GLB.mixer.update(dt)}
+  GLB.mixer.update(dt);
+  if((D.mode==='walk'||D.mode==='swim')&&FB.length===4){GLB.root.updateMatrixWorld(true);const v=new THREE.Vector3();let mf=1e9,mh=1e9,ml=1e9,mr=1e9,mn=1e9;
+    for(const f of FB){f.b.getWorldPosition(v);const gap=v.y-floorAt(v.x,v.z,v.y+2);mn=Math.min(mn,gap);if(f.f)mf=Math.min(mf,gap);else mh=Math.min(mh,gap);if(f.l)ml=Math.min(ml,gap);else mr=Math.min(mr,gap)}
+    const k=Math.min(1,dt*6);
+    if(D.mode==='walk'){D.fAdj=clamp((D.fAdj||0)-mn*k,-2.5,2.5);D.pAdj=clamp((D.pAdj||0)+(mh-mf)/4.5*k,-.35,.35);D.rAdj=clamp((D.rAdj||0)+(ml-mr)/3.5*k,-.25,.25)}
+    else if(mn<.35)D.y+=(.35-mn)*Math.min(1,dt*8)}
+  else{D.fAdj=(D.fAdj||0)*.9;D.pAdj=(D.pAdj||0)*.9;D.rAdj=(D.rAdj||0)*.9}}
 
 /* ---------- pose ---------- */
 const v1=new THREE.Vector3(),v2=new THREE.Vector3(),v3=new THREE.Vector3();
@@ -253,7 +274,7 @@ function flyPhysics(dt,mx,mz,run,up,down){
   collide(3.2);keepInside();
   const g=floorAt(D.x,D.z,D.y+1),water=H(D.x,D.z)<-1.35&&g<SURF;
   if(water&&D.y<SURF+.4){D.mode='swim';D.vy=Math.min(D.vy,-2);splash();say(NAME+' dives in. Up to surface, Up again at the surface to take off')}
-  else if(!water&&D.y<g+BODY_H+.6){if(D.v<15||down){D.mode='walk';D.y=g+BODY_H;D.vx*=.3;D.vz*=.3}else{D.y=g+BODY_H+.6;D.pitch=Math.max(D.pitch,.2)}}
+  else if(!water&&D.y<g+BODY_H+.6){if(D.v<15||down){D.mode='walk';D.y=Math.max(g,groundFit(D.x,D.z,D.yaw,D.y+1).y)+BODY_H;D.vx*=.3;D.vz*=.3}else{D.y=g+BODY_H+.6;D.pitch=Math.max(D.pitch,.2)}}
   tFold=down&&D.pitch<-.45?.55:0;tLegs=clamp(1-(D.y-g-BODY_H)/6,0,1)*.6;tNeck=.05;tTail=.35;
   tFlapAmp=up?1:D.pitch<-.3?.08:D.v<16?.9:.45;tRate=up?1.6:D.v<16?1.3:.9}
 function walkPhysics(dt,mx,mz,run,upEdge){
@@ -261,10 +282,10 @@ function walkPhysics(dt,mx,mz,run,upEdge){
   D.vx+=(tvx-D.vx)*Math.min(1,dt*3);D.vz+=(tvz-D.vz)*Math.min(1,dt*3);const spd=Math.hypot(D.vx,D.vz);
   if(spd>.5)D.yaw+=wrap(Math.atan2(-D.vx,-D.vz)-D.yaw)*Math.min(1,dt*3.5);
   D.x+=D.vx*dt;D.z+=D.vz*dt;collide(2.6);keepInside();
-  const g=floorAt(D.x,D.z,D.y+1.2)+BODY_H,ga=floorAt(D.x-Math.sin(D.yaw)*4,D.z-Math.cos(D.yaw)*4,D.y+3),gb=floorAt(D.x+Math.sin(D.yaw)*4,D.z+Math.cos(D.yaw)*4,D.y+3);
-  D.pitch+=(clamp(Math.atan2(ga-gb,8),-.5,.5)-D.pitch)*Math.min(1,dt*4);D.roll*=.9;
+  const fit=groundFit(D.x,D.z,D.yaw,D.y+1.5),g=fit.y+BODY_H+(D.fAdj||0);
+  D.pitch+=(clamp(fit.pitch+(D.pAdj||0),-.6,.6)-D.pitch)*Math.min(1,dt*6);D.roll+=(clamp(fit.roll+(D.rAdj||0),-.45,.45)-D.roll)*Math.min(1,dt*6);
   if(g<D.y-4){D.mode='fly';D.v=Math.max(14,spd);say('Up to climb, look to steer');return}
-  D.y+=(g-D.y)*Math.min(1,dt*10);
+  D.y+=(g-D.y)*Math.min(1,dt*12);
   if(H(D.x,D.z)<-2.4&&g-BODY_H<-1.5){D.mode='swim';D.y=SURF-.6;splash();return}
   D.ph2+=dt*spd*.75;
   if(upEdge){D.mode='fly';D.v=17;D.y+=1.5;D.pitch=.45;flapSound()}
@@ -276,7 +297,7 @@ function swimPhysics(dt,mx,mz,run,up,down,upEdge){
   const cp=Math.cos(D.pitch);fwd.set(-Math.sin(D.yaw)*cp,Math.sin(D.pitch),-Math.cos(D.yaw)*cp);
   D.x+=fwd.x*D.v*dt;D.z+=fwd.z*D.v*dt;D.y+=(fwd.y*D.v+(up?5:0)-(down?5:0))*dt;D.vx=fwd.x*D.v;D.vz=fwd.z*D.v;
   if(D.y>SURF-.6){D.y=SURF-.6;D.pitch=Math.min(D.pitch,.1)}
-  const fl=H(D.x,D.z)+1.6;if(D.y<fl)D.y=fl;collide(2.8);keepInside();D.roll*=.9;
+  const fl=Math.max(groundFit(D.x,D.z,D.yaw,D.y).top,floorAt(D.x,D.z,D.y))+BODY_H+.4;if(D.y<fl)D.y+=(fl-D.y)*Math.min(1,dt*10)+(D.y<fl-.5?fl-.5-D.y:0);collide(2.8);keepInside();D.roll*=.9;
   if(H(D.x,D.z)>-1.2){D.mode='walk';return}
   if(upEdge&&D.y>SURF-1.4){D.mode='fly';D.v=20;D.y=SURF+1;D.pitch=.55;splash();flapSound()}
   tFold=1;tLegs=0;tNeck=-.05;tTail=1.1;tFlapAmp=0;tRate=1}
@@ -322,3 +343,5 @@ export function rideCamera(){if(!ride.on)return;
     const g=floorAt(camera.position.x,camera.position.z,camera.position.y)+1.5;if(camera.position.y<g&&D.mode!=='swim')camera.position.y=g;
     camera.lookAt(tgt)}}
 export function dragonInfo(){return {on:D.mode!=='off',x:D.x,z:D.z,yaw:D.yaw}}
+/* debugging aid: how far each foot is above (+) or below (-) the drawn ground */
+export function feetGap(){if(!GLB.ready)return null;const v=new THREE.Vector3(),out=[];GLB.root.traverse(o=>{if(o.isBone&&/^[lr]_(ball|hand)(?![A-Za-z])/.test(o.name)){o.getWorldPosition(v);out.push(+(v.y-groundH(v.x,v.z)).toFixed(2))}});return out}

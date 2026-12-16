@@ -19,6 +19,7 @@ import {birds,motes} from './build.js';
 import {drawMinimap} from './minimap.js';
 import {ride,rideStep,rideCamera,updateDragon,floorAt} from './dragon.js';
 import {pushOut,surfaceBelow} from './solids.js';
+import {groundH} from './terrain.js';
 import {WORLD_R} from './island.js';
 import {gear,glideStep,canGlide,openGlider,closeGlider,fallHint,updateGear} from './gear.js';
 
@@ -53,7 +54,9 @@ export function frame(){
       const k=Math.min(1,dt*(sc?1.6:3));pl.vx+=(tvx-pl.vx)*k;pl.vz+=(tvz-pl.vz)*k;pl.vy+=(tvy-pl.vy)*Math.min(1,dt*4);
       let nx=pl.x+pl.vx*dt,nz=pl.z+pl.vz*dt;if(Math.hypot(nx,nz)>WORLD_R){nx=pl.x;nz=pl.z;pl.vx=pl.vz=0}
       pl.x=nx;pl.z=nz;pl.y+=pl.vy*dt;pushOut(pl,.5);
-      const fl=H(pl.x,pl.z)+.6;if(pl.y<fl){pl.y=fl;pl.vy=Math.max(pl.vy,0)}
+      let fl=groundH(pl.x,pl.z)+.6;
+      if(gear.scoot){const sp=Math.sin(pl.pitch),cp=Math.cos(pl.pitch),fwd=1.3*cp+.72*sp,drop=.72*cp-1.3*sp+.35,ax=pl.x-Math.sin(pl.yaw)*fwd,az=pl.z-Math.cos(pl.yaw)*fwd;fl=Math.max(fl,groundH(ax,az)+drop,groundH(pl.x,pl.z)+.95)}
+      if(pl.y<fl){pl.y=fl;pl.vy=Math.max(pl.vy,0)}
       if(pl.y>SURF){pl.y=SURF;pl.vy=Math.min(pl.vy,0)}
       pl.ground=false;pl.bob+=dt*(len>.1?3:1.4);
     }else{
