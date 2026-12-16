@@ -1,6 +1,6 @@
 import {initHeightfield} from './island.js';
 import * as THREE from 'three';
-import {FLOWER,LEAF,LEAFF,PALMTEX,canvasTex,foliage,frondTex,jit,merge,plant,scatter,sway,vary} from './helpers.js';
+import {FLOWER,LEAF,LEAFF,LEAFW,PALMTEX,PALMTEX2,canvasTex,foliage,frondTex,jit,merge,plant,scatter,sway,vary} from './helpers.js';
 import {P,plan} from './natureplan.js';
 import {scene} from './scene.js';
 import {ISLES,isleH,terrainMesh} from './terrain.js';
@@ -9,7 +9,7 @@ import {buildSkyworld} from './skyworld.js';
 import {C,DETAIL,MOBILE,fbm,rnd,status} from './util.js';
 import {DIR,H,slope} from './island.js';
 import {makeWater} from './water.js';
-import {birchGeo,bushGeo,cypressGeo,frondGeo,mangoGeo,oakGeo,palmCrownGeo,palmTrunkGeo,pineGeo,rockGeo} from './trees.js';
+import {banyanGeo,birchGeo,bushGeo,cypressGeo,frondGeo,gulmoharGeo,jacarandaGeo,mangoGeo,oakGeo,palm2CrownGeo,palm2TrunkGeo,pineGeo,rockGeo} from './trees.js';
 import {JET,onJetty,pathD,shadeAt} from './worldplan.js';
 import {nearGrass} from './meadow.js';
 import {buildReef,buildRuins} from './placement.js';
@@ -27,8 +27,13 @@ export const steps=[
    for(const[cx,cz,r,ht]of ISLES)scene.add(terrainMesh(r*2.4,MOBILE?40:64,(x,z)=>Math.max(isleH(x,z,cx,cz,r,ht),Hproc(x,z)),cx,cz,false,'isle'))}],
  ['Raising the sky stacks and floating islands',buildSkyworld],
  ['Planting the forest',()=>{
-   plant([{geo:pineGeo(false),...plainLeaf()}],P.pine,{scale:()=>rnd(.75,1.3)});
-   plant([{geo:pineGeo(true),...plainLeaf()}],P.pineT,{scale:()=>rnd(.8,1.35)});
+   /* about a third of the pine spots now grow gulmohar, jacaranda or banyan instead */
+   const keep=(a)=>a.filter((_,i)=>i%3!==2),swap=[...P.pine,...P.pineT].filter((_,i)=>i%3===2),pick=k=>swap.filter((_,i)=>i%3===k);
+   plant([{geo:pineGeo(false),...plainLeaf()}],keep(P.pine),{scale:()=>rnd(.75,1.3)});
+   plant([{geo:pineGeo(true),...plainLeaf()}],keep(P.pineT),{scale:()=>rnd(.8,1.35)});
+   plant([{geo:gulmoharGeo(4),...foliage(LEAFW,.22)}],pick(0),{scale:()=>rnd(.85,1.2)});
+   plant([{geo:jacarandaGeo(6),...foliage(LEAFW,.28)}],pick(1),{scale:()=>rnd(.85,1.2)});
+   plant([{geo:banyanGeo(2),...foliage(LEAF,.15)}],pick(2),{scale:()=>rnd(.8,1.05)});
    plant([{geo:oakGeo(1),...foliage(LEAF,.2)}],P.oak,{scale:()=>rnd(.8,1.25)});
    plant([{geo:birchGeo(true,5),...foliage(LEAF,.35)}],P.birchG,{scale:()=>rnd(.8,1.2)});
    plant([{geo:birchGeo(false,9),...foliage(LEAF,.35)}],P.birchY,{scale:()=>rnd(.8,1.2)});
@@ -36,10 +41,11 @@ export const steps=[
    plant([{geo:mangoGeo(7),...foliage(LEAF,.18)}],P.mango,{scale:()=>rnd(.85,1.2)});
  }],
  ['Growing coconut palms',()=>{
-   const fm=new THREE.MeshLambertMaterial({map:PALMTEX,alphaTest:.42,side:THREE.DoubleSide,vertexColors:true,emissive:'#14200c'});
-   plant([{geo:palmTrunkGeo(),mat:sway(new THREE.MeshLambertMaterial({vertexColors:true}),.12,'palm')},
-          {geo:palmCrownGeo(),mat:sway(fm,.45,'palm',true),depth:new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:PALMTEX,alphaTest:.42})}],
-     P.palm,{scale:()=>rnd(.8,1.2),tilt:.12,sink:.1,yaw:p=>Math.atan2(-p[2],p[0])+(Math.random()-.5)*1.1,color:j=>j?jit('#ffffff',.14):vary(.1)});
+   /* curved, ringed palms with broad fronds: tall S-curves, low leaners over the sand, gentle leans and clusters of three */
+   const fm=new THREE.MeshLambertMaterial({map:PALMTEX2,alphaTest:.45,side:THREE.DoubleSide,vertexColors:true,emissive:'#12200a'}),tm=sway(new THREE.MeshLambertMaterial({vertexColors:true}),.1,'palm'),cm=sway(fm,.4,'palm',true),dm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:PALMTEX2,alphaTest:.45});
+   const share=[.36,.22,.27,.15];let from=0;
+   share.forEach((f,v)=>{const pts=P.palm.slice(Math.round(from*P.palm.length),Math.round((from+f)*P.palm.length));from+=f;
+     plant([{geo:palm2TrunkGeo(v),mat:tm},{geo:palm2CrownGeo(v),mat:cm,depth:dm}],pts,{scale:()=>rnd(.8,1.15),tilt:.06,sink:.15,yaw:p=>Math.atan2(-p[2],p[0])+(Math.random()-.5)*1.2,color:j=>j?jit('#ffffff',.12):vary(.1)})});
  }],
  ['Placing boulders, stones and bushes',()=>{
    const rmat=new THREE.MeshLambertMaterial({vertexColors:true});

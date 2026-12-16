@@ -5,6 +5,8 @@ import {Hproc,PEAK,KNOLL,islesAt} from './terrainfn.js';
 export {Hproc,PEAK,KNOLL};
 /* the explorable world now reaches about 1350 m from Kinara */
 export const WORLD_R=1350;
+/* past this the sea is open and empty: no swimming, scooting or diving */
+export const SEA_R=460;
 /* heightfield: computed once in background workers, then every height query is a fast lookup */
 export const HE=450;let HG=null,HN=0,HC=1;
 export function H(x,z){return islesAt(x,z,Hgrid(x,z))}

@@ -24,6 +24,7 @@ class GB{constructor(){this.p=[];this.c=[];this.i=[]}
   geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.setIndex(this.i);g.computeVertexNormals();return g}}
 
+const CHARC=C('#3b3834'),SLATE=C('#504b45'),TAN=C('#b38d5c'),TAN2=C('#8a6a44');
 const LIME=C('#a39885'),GREY=C('#77736a'),DARK=C('#4d4943'),MOSS=C('#5c8a42'),MOSS2=C('#7fa34e'),WET=C('#4b5249'),EARTH=C('#7d6650'),EARTH2=C('#5e5246'),GRASS=C('#6f9a46'),GRASS2=C('#8cb257'),VINE=C('#3f6e35'),VINE2=C('#6a9a45'),ROOT=C('#5b4634');
 const col=new THREE.Color(),c2=new THREE.Color();
 function rockCol(th,y,t,sd,out){out.copy(LIME).lerp(GREY,vn(th*3+sd,y*.02));
@@ -38,6 +39,15 @@ function ribbon(b,x,y,z,nx,nz,L,w,c0,c1,segs=5){const tx=-nz,tz=nx,ph=R()*6;cons
     c2.copy(c0).lerp(c1,t);ring.push([b.v(x+nx*o+tx*(sw-ww/2),yy,z+nz*o+tz*(sw-ww/2),c2),b.v(x+nx*o+tx*(sw+ww/2),yy,z+nz*o+tz*(sw+ww/2),c2)])}
   for(let s=0;s<segs;s++)b.i.push(ring[s][0],ring[s+1][0],ring[s][1],ring[s][1],ring[s+1][0],ring[s+1][1])}
 
+/* a faceted boulder */
+function rock(b,x,y,z,r,detail){const g=new THREE.IcosahedronGeometry(1,detail),P=g.attributes.position,sd=R()*50,sx=rr(.8,1.25),sy=rr(.6,1),sz=rr(.8,1.25);const vs=[];
+  for(let i=0;i<P.count;i++){const px=P.getX(i),py=P.getY(i),pz=P.getZ(i),n=.78+.4*vn(px*1.7+sd,pz*1.7+py*1.3);
+    const c=col.copy(CHARC).lerp(SLATE,vn(px*2+sd,py*2)).multiplyScalar(.85+.3*n);if(py>.5&&vn(px*3,pz*3+sd)>.55)c.lerp(MOSS,.5);
+    vs.push(b.v(x+px*r*n*sx,y+py*r*n*sy,z+pz*r*n*sz,c))}
+  for(let i=0;i<vs.length;i+=3)b.i.push(vs[i],vs[i+1],vs[i+2])}
+/* a root bundle: one thick root (two crossed ribbons for volume) splitting into thinner strands */
+function rootClump(b,x,y,z,nx,nz,L){const tx=-nz,tz=nx;ribbon(b,x,y,z,nx,nz,L,rr(.8,1.3),TAN,TAN2,6);ribbon(b,x+tx*.01,y,z+tz*.01,tx,tz,L*.95,rr(.7,1.1),TAN,TAN2,6);
+  const n=2+(R()*3|0);for(let k=0;k<n;k++){const a=R()*6.28,yy=y-L*rr(.35,.7),ox=Math.cos(a)*.3,oz=Math.sin(a)*.3;ribbon(b,x+ox,yy,z+oz,Math.cos(a),Math.sin(a),L*rr(.35,.6),rr(.18,.35),TAN2,ROOT,4)}}
 /* ---------- sea stacks: tall, squarish limestone columns with flat green tops ---------- */
 function pillar(b,bv,x,z,y0,y1,Rb,lo){const sd=R()*100,A=lo?12:(MOBILE?16:24),hgt=y1-y0,V=Math.max(5,Math.min(lo?8:30,Math.round(hgt/8)));
   const sq=2.3+R()*1.8,rot=R()*6.28,taper=rr(.12,.38);
@@ -80,14 +90,23 @@ function isle(b,bv,cx,yTop,cz,R0,depth,o={}){const sd=R()*100,A=o.lo?14:(MOBILE?
   const under=[top[0]];
   for(let j=1;j<=Nd;j++){const f=1-j/(Nd+1),ring=[];
     for(let a=0;a<A;a++){const th=a/A*6.2832,rim=Rth(th),bulge=j===1?1.06:1,r=rim*f*bulge*(1+.12*(vn(th*4+sd,j*.7)-.5)),x=cx+Math.cos(th)*r,z=cz+Math.sin(th)*r;
-      const y=yTop-1.5-depth*Math.pow(1-f,.65)+(vn(th*3+sd,j)-.5)*depth*.08;
-      const band=.5+.5*Math.sin(y*.35+vn(th*2,y*.05)*4);col.copy(EARTH).lerp(GREY,band*.7).lerp(EARTH2,smooth(.4,1,1-f)*.6);
-      if(j<=1)col.lerp(MOSS,.55);col.multiplyScalar(.9+.18*vn(th*9,y*.2));ring.push(b.v(x,y,z,col))}under.push(ring)}
+      const lump=vn(Math.cos(th)*2.4+sd,j*.9+Math.sin(th)*2.4)*.55+vn(Math.cos(th)*5.5,j*2.1+sd+Math.sin(th)*5.5)*.35,rr2=j>1?.78+.42*lump:1;
+      const y=yTop-1.5-depth*Math.pow(1-f,.65)+(vn(th*3+sd,j)-.5)*depth*.12;
+      const xx=cx+(x-cx)*rr2,zz=cz+(z-cz)*rr2;
+      col.copy(CHARC).lerp(SLATE,lump).lerp(EARTH2,.15);if(j<=1)col.copy(EARTH).lerp(MOSS,.5);else if(vn(th*7,y*.3+sd)>.72)col.lerp(MOSS,.35);
+      col.multiplyScalar(.85+.3*lump);ring.push(b.v(xx,y,zz,col))}under.push(ring)}
   b.rings(under.slice().reverse(),false);
   b.fan(b.v(cx,yTop-1.5-depth*1.02,cz,EARTH2),under[under.length-1],true);
-  /* roots and vines */
-  if(bv){const nr=Math.round((o.lo?R0*.25:R0*.7)*K);for(let k=0;k<nr;k++){const th=R()*6.2832,f=rr(.25,.95),r=Rth(th)*f,x=cx+Math.cos(th)*r,z=cz+Math.sin(th)*r,y=yTop-1.5-depth*Math.pow(1-f,.65);
-    const green=R()<.6;ribbon(bv,x,y,z,Math.cos(th),Math.sin(th),rr(4,o.lo?10:R0*.6),rr(.4,1.2),green?VINE:ROOT,green?VINE2:EARTH2)}
+  /* boulders fused into the underside */
+  {const nb=Math.round((o.lo?R0*.12:R0*.55)*K);for(let k=0;k<nb;k++){const th=R()*6.2832,f=rr(.15,.92),r=Rth(th)*f*.9,y=yTop-1.5-depth*Math.pow(1-f,.65);
+    rock(b,cx+Math.cos(th)*r,y,cz+Math.sin(th)*r,R0*rr(.1,.22)*(1-f*.4),o.lo?0:1)}}
+  /* a cloud of loose rocks drifting around and below */
+  {const nr=Math.round(Math.min(70,o.lo?R0*.12:o.scenery?R0*.9:R0*1.4)*K);for(let k=0;k<nr;k++){const th=R()*6.2832,dr=Math.pow(R(),.7),rad=R0*(.15+dr*1.15),yy=yTop-depth*rr(.25,1.6)-dr*depth*.2;
+    const rs=Math.max(.35,R0*.075*Math.pow(R(),1.8)+.25),x=cx+Math.cos(th)*rad,z=cz+Math.sin(th)*rad;rock(b,x,yy,z,rs,o.lo||rs<1.2?0:1);
+    if(!o.lo&&!o.scenery&&rs>2.2)addSphere(x,yy,z,rs*.85)}}
+  /* roots: tan bundles that fray into thin strands, plus a few green vines */
+  if(bv){const nr=Math.round((o.lo?R0*.25:R0*.8)*K);for(let k=0;k<nr;k++){const th=R()*6.2832,f=rr(.2,.95),r=Rth(th)*f,x=cx+Math.cos(th)*r,z=cz+Math.sin(th)*r,y=yTop-1.5-depth*Math.pow(1-f,.65);
+    if(R()<.72)rootClump(bv,x,y,z,Math.cos(th),Math.sin(th),rr(4,o.lo?10:Math.max(6,R0*.7)));else ribbon(bv,x,y,z,Math.cos(th),Math.sin(th),rr(4,o.lo?10:R0*.6),rr(.4,1.2),VINE,VINE2)}
     const nv=Math.round(R0*.25*K);for(let k=0;k<nv;k++){const th=R()*6.2832,r=Rth(th),x=cx+Math.cos(th)*r,z=cz+Math.sin(th)*r;
       ribbon(bv,x,topF(x,z)-.3,z,Math.cos(th),Math.sin(th),rr(6,depth*.7),rr(.8,1.6),VINE,VINE2)}}
   if(o.falls)for(let k=0;k<o.falls;k++){const th=R()*6.2832,r=Rth(th)*.98,x=cx+Math.cos(th)*r,z=cz+Math.sin(th)*r;FALLS.push({x,y:topF(x,z)-.4,z,nx:Math.cos(th),nz:Math.sin(th),L:rr(110,190),w:rr(3,6)})}
@@ -202,8 +221,9 @@ export function buildSkyworld(){
   {const b=new GB(),bv=new GB();
     const spots=[];for(let i=0;i<3;i++){const a=i/3*6.28+rr(.2,1.5);spots.push([Math.cos(a)*rr(380,500),rr(70,105),Math.sin(a)*rr(380,500),rr(22,34)])}
     for(let i=0;i<7;i++){const a=i/7*6.28+rr(-.3,.3),r=rr(650,1200);spots.push([Math.cos(a)*r,rr(110,180),Math.sin(a)*r,rr(26,52)])}
-    for(const [x,y,z,R0] of spots){const pil=SKY.pillars.find(p=>Math.hypot(p.x-x,p.z-z)<p.r+R0+15&&p.top>y-R0*2.4);if(pil)continue;
-      tops.push(...isle(b,bv,x,y,z,R0,R0*rr(1.3,2),{falls:R()<.65?1+(R()<.4?1:0):0}));
+    for(const a of[spots[0]?Math.atan2(spots[0][2],spots[0][0])+2.1:1,spots[1]?Math.atan2(spots[1][2],spots[1][0])+2.1:4])spots.push([Math.cos(a)*rr(470,560),rr(100,135),Math.sin(a)*rr(470,560),rr(26,36),2]);
+    for(const [x,y,z,R0,fl] of spots){const pil=SKY.pillars.find(p=>Math.hypot(p.x-x,p.z-z)<p.r+R0+15&&p.top>y-R0*2.4);if(pil)continue;
+      tops.push(...isle(b,bv,x,y,z,R0,R0*rr(1.3,2),{falls:fl||(R()<.65?1+(R()<.4?1:0):0)}));
       for(let k=0;k<3;k++){const a=R()*6.28,d=R0*rr(1.4,2.2);isle(b,bv,x+Math.cos(a)*d,y+rr(-25,20),z+Math.sin(a)*d,rr(3,8),rr(5,12),{scenery:true})}
       cl.push([x+rr(-20,20),y-R0*1.6,z+rr(-20,20),rr(70,110)])}
     add(b,rockMat,true);add(bv,vineMat)}

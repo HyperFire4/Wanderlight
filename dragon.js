@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {camera,scene} from './scene.js';
-import {H,WORLD_R} from './island.js';
+import {H,SEA_R,WORLD_R} from './island.js';
+import {skim,splashBurst} from './waterfx.js';
 import {JET,onJetty} from './worldplan.js';
 import {pl,SURF} from './player.js';
 import {gear} from './gear.js';
@@ -14,7 +15,7 @@ import {ac,master,soundOn,splash} from './audio.js';
 import {$,MOBILE,clamp} from './util.js';
 
 export const NAME='Nila';
-export const ride={on:false,view:0,roll:0};
+export const ride={on:false,view:1,roll:0};   // chase camera only for now; the riding view comes back later
 const D={mode:'off',x:0,y:0,z:0,yaw:0,pitch:0,roll:0,v:0,vx:0,vy:0,vz:0,t:0,ph:0,fold:0,legs:0,neck:0,flap:0,tailA:.3,leaveT:0,lastDown:0};
 export const dragonState=D;
 const BODY_H=2.4;   // height of the spine above the feet when standing
@@ -232,18 +233,20 @@ export function callDragon(){
   D.x=pl.x-Math.sin(back)*-150;D.z=pl.z-Math.cos(back)*-150;D.y=Math.max(pl.y+60,80);D.mode='arrive';D.v=34;D.fold=0;D.legs=0;D.t=0;grp.visible=true;
   D.yaw=Math.atan2(D.x-pl.x,D.z-pl.z);
   say(NAME+' heard you. Here she comes…');roar()}
-function mount(){ride.on=true;gear.glide=false;gear.scoot=false;D.mode=pl.swim?'swim':(pl.ground?'walk':'fly');
+function mount(){ride.on=true;gear.glide=false;gear.scoot=false;pl.stranded=false;D.mode=pl.swim?'swim':(pl.ground?'walk':'fly');
+  if(D.mode==='swim'&&Math.hypot(pl.x,pl.z)>SEA_R){D.mode='fly';D.y=SURF+4;D.v=16;D.pitch=.3}
   D.yaw=pl.yaw;D.pitch=0;if(D.mode==='fly')D.v=Math.max(18,gear.v||0);
   if(D.mode==='walk'){D.x=pl.x;D.z=pl.z;D.y=floorAt(D.x,D.z,pl.y)+BODY_H}
   if(D.mode==='swim'){D.x=pl.x;D.z=pl.z;D.y=SURF-.6}
+  if(D.mode==='fly'&&pl.y<SURF+2){D.x=pl.x;D.z=pl.z}
   if(!localStorage.getItem('wl-dragon-hint')){try{localStorage.setItem('wl-dragon-hint','1')}catch(e){}}
-  say(MOBILE?'Look to steer · Up to climb or take off · Down to dive or land · Mounts to get off':'Look to steer · W faster, S slower · Space climb or take off · C dive or land · V camera · F get off');}
+  say(MOBILE?'Look to steer · Up to climb or take off · Down to dive or land · Mounts to get off':'Look to steer · W faster, S slower · Space climb or take off · C dive or land · F get off');}
 export function dismount(){if(!ride.on)return;ride.on=false;const sx=Math.cos(D.yaw)*6,sz=-Math.sin(D.yaw)*6;
   pl.x=D.x+sx;pl.z=D.z+sz;
   if(D.mode==='walk'){pl.y=floorAt(pl.x,pl.z,D.y+2)+1.7;pl.ground=true}else if(D.mode==='swim'){pl.y=SURF;pl.ground=false}else{pl.y=D.y+1;pl.vy=0;pl.ground=false}
   pl.vx=pl.vz=0;D.mode='leave';D.leaveT=0;D.v=Math.max(D.v,14);ride.roll=0;
   say(D.y>pl.y+50?'Space to open your glider':NAME+' flies off. Call her again any time')}
-export function toggleView(){if(!ride.on)return;ride.view=1-ride.view;say(ride.view?'Chase camera':'Riding view')}
+export function toggleView(){}
 
 let lastFlapSnd=0;
 function flapSound(){if(!ac||!soundOn)return;const tt=ac.currentTime;if(tt-lastFlapSnd<.3)return;lastFlapSnd=tt;try{const n=ac.sampleRate*.5|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);
@@ -273,7 +276,9 @@ function flyPhysics(dt,mx,mz,run,up,down){
   if(D.y>440){D.y=440;D.pitch=Math.min(D.pitch,0)}
   collide(3.2);keepInside();
   const g=floorAt(D.x,D.z,D.y+1),water=H(D.x,D.z)<-1.35&&g<SURF;
-  if(water&&D.y<SURF+.4){D.mode='swim';D.vy=Math.min(D.vy,-2);splash();say(NAME+' dives in. Up to surface, Up again at the surface to take off')}
+  const open=Math.hypot(D.x,D.z)>SEA_R;
+  if(water&&open&&D.y<SURF+2.6){D.y=SURF+2.6;D.pitch=Math.max(D.pitch,.06);if(!flyPhysics.warned){flyPhysics.warned=1;say('The open sea is too rough for '+NAME+' to dive here')}}
+  else if(water&&D.y<SURF+.4){D.mode='swim';D.vy=Math.min(D.vy,-2);splash();splashBurst(D.x,D.z,1.6);say(NAME+' dives in. Up to surface, Up again at the surface to take off')}
   else if(!water&&D.y<g+BODY_H+.6){if(D.v<15||down){D.mode='walk';D.y=Math.max(g,groundFit(D.x,D.z,D.yaw,D.y+1).y)+BODY_H;D.vx*=.3;D.vz*=.3}else{D.y=g+BODY_H+.6;D.pitch=Math.max(D.pitch,.2)}}
   tFold=down&&D.pitch<-.45?.55:0;tLegs=clamp(1-(D.y-g-BODY_H)/6,0,1)*.6;tNeck=.05;tTail=.35;
   tFlapAmp=up?1:D.pitch<-.3?.08:D.v<16?.9:.45;tRate=up?1.6:D.v<16?1.3:.9}
@@ -286,7 +291,7 @@ function walkPhysics(dt,mx,mz,run,upEdge){
   D.pitch+=(clamp(fit.pitch+(D.pAdj||0),-.6,.6)-D.pitch)*Math.min(1,dt*6);D.roll+=(clamp(fit.roll+(D.rAdj||0),-.45,.45)-D.roll)*Math.min(1,dt*6);
   if(g<D.y-4){D.mode='fly';D.v=Math.max(14,spd);say('Up to climb, look to steer');return}
   D.y+=(g-D.y)*Math.min(1,dt*12);
-  if(H(D.x,D.z)<-2.4&&g-BODY_H<-1.5){D.mode='swim';D.y=SURF-.6;splash();return}
+  if(H(D.x,D.z)<-2.4&&g-BODY_H<-1.5){if(Math.hypot(D.x,D.z)>SEA_R){D.mode='fly';D.v=15;D.y+=2;D.pitch=.4;flapSound();return}D.mode='swim';D.y=SURF-.6;splash();splashBurst(D.x,D.z,1.2);return}
   D.ph2+=dt*spd*.75;
   if(upEdge){D.mode='fly';D.v=17;D.y+=1.5;D.pitch=.45;flapSound()}
   tFold=1;tLegs=1;tNeck=.75;tTail=.25;tFlapAmp=0;tRate=1}
@@ -299,7 +304,8 @@ function swimPhysics(dt,mx,mz,run,up,down,upEdge){
   if(D.y>SURF-.6){D.y=SURF-.6;D.pitch=Math.min(D.pitch,.1)}
   const fl=Math.max(groundFit(D.x,D.z,D.yaw,D.y).top,floorAt(D.x,D.z,D.y))+BODY_H+.4;if(D.y<fl)D.y+=(fl-D.y)*Math.min(1,dt*10)+(D.y<fl-.5?fl-.5-D.y:0);collide(2.8);keepInside();D.roll*=.9;
   if(H(D.x,D.z)>-1.2){D.mode='walk';return}
-  if(upEdge&&D.y>SURF-1.4){D.mode='fly';D.v=20;D.y=SURF+1;D.pitch=.55;splash();flapSound()}
+  {const r=Math.hypot(D.x,D.z);if(r>SEA_R){D.x*=SEA_R/r;D.z*=SEA_R/r}}
+  if(upEdge&&D.y>SURF-1.4){D.mode='fly';D.v=20;D.y=SURF+1;D.pitch=.55;splash();splashBurst(D.x,D.z,1.8);flapSound()}
   tFold=1;tLegs=0;tNeck=-.05;tTail=1.1;tFlapAmp=0;tRate=1}
 
 /* the dragon flying to you, and flying away afterwards */
@@ -333,6 +339,8 @@ export function updateDragon(dt,T){
   const prev=Math.sin(D.ph);D.ph+=dt*Math.PI*2*.55*tRate;const now=Math.sin(D.ph);if(prev>0&&now<=0&&D.flapAmp>.3&&D.mode!=='walk')flapSound();
   D.flap=Math.sin(D.ph)*.75*D.flapAmp+.08*(1-D.fold);
   place();
+  if(D.mode==='fly'||D.mode==='arrive'||D.mode==='leave'){const over=groundH(D.x,D.z)<-1&&!(surfaceBelow(D.x,D.z,D.y)>SURF);
+    if(over)skim(D.x,D.z,D.y-SURF-1.2,-Math.sin(D.yaw)*D.v,-Math.cos(D.yaw)*D.v,11,D.yaw,dt)}
   if(GLB.ready)animateModel(dt);else pose(T);
   eyeMat.color.setHSL(.53,.9,.72+.08*Math.sin(T*2))}
 

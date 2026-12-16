@@ -9,7 +9,7 @@ export function merge(parts){
     const P=g.attributes.position,N=g.attributes.normal,U=g.attributes.uv;
     for(let i=0;i<P.count;i++){pos.push(P.getX(i),P.getY(i),P.getZ(i));nor.push(N.getX(i),N.getY(i),N.getZ(i));
       if(solid)uv.push(.03,.97);else uv.push(U?U.getX(i):0,U?U.getY(i):0);
-      if(typeof cl==='function')cl(P.getX(i),P.getY(i),P.getZ(i),N.getX(i),N.getY(i),N.getZ(i),c);else c.set(cl||'#ffffff');
+      if(cl==='attr'){const A=g.attributes.color;c.setRGB(A.getX(i),A.getY(i),A.getZ(i))}else if(typeof cl==='function')cl(P.getX(i),P.getY(i),P.getZ(i),N.getX(i),N.getY(i),N.getZ(i),c);else c.set(cl||'#ffffff');
       col.push(c.r,c.g,c.b)}}
   const out=new THREE.BufferGeometry();
   out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
@@ -90,6 +90,18 @@ export function leafTex(flowers){return canvasTex(256,256,(x)=>{
     x.fillStyle='#f3c34a';x.beginPath();x.arc(px,py,1.8,0,6.283);x.fill()}
   x.fillStyle='#ffffff';x.fillRect(0,0,22,22)})}
 export const LEAF=leafTex(false),LEAFF=leafTex(true);
+/* pale leaf cards, tinted by vertex colour: lets flowering trees be truly orange or violet */
+export const LEAFW=canvasTex(256,256,(x)=>{x.fillStyle='hsl(0,0%,74%)';x.beginPath();for(let k=0;k<=40;k++){const a=k/40*6.283,r=56+10*Math.sin(a*5)+6*Math.sin(a*9);x.lineTo(128+Math.cos(a)*r,128+Math.sin(a)*r)}x.fill();
+  for(let i=0;i<240;i++){const a=Math.random()*6.283,r=Math.pow(Math.random(),.55)*70,px=128+Math.cos(a)*r,py=128+Math.sin(a)*r,ang=a+rnd(-.9,.9),L=rnd(12,20),Wd=L*rnd(.4,.6);
+    x.save();x.translate(px,py);x.rotate(ang);x.fillStyle=`hsl(0,0%,${rnd(66,100)}%)`;x.beginPath();x.moveTo(-L*.5,0);x.quadraticCurveTo(0,-Wd,L*.5,0);x.quadraticCurveTo(0,Wd,-L*.5,0);x.fill();x.restore()}
+  x.fillStyle='#ffffff';x.fillRect(0,0,22,22)});
+/* broad tropical frond: bright blade, lighter midrib, pale jagged edges */
+export const PALMTEX2=canvasTex(256,1024,(x,w,h)=>{const cx=w/2;
+  const edge=(s,k)=>{x.beginPath();x.moveTo(cx,h-6);for(let i=0;i<=60;i++){const t=i/60,y=h-6-t*(h-14),half=(cx-10)*Math.pow(Math.sin(Math.PI*Math.min(1,t*1.05)),.7)*k,j=(i%3===0?-.16:0)*half;x.lineTo(cx+s*(half+j),y)}x.lineTo(cx,8)};
+  x.fillStyle='#f3efd9';edge(1,1);x.fill();edge(-1,1);x.fill();
+  const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'#3f8f2a');g.addColorStop(.5,'#7cc444');g.addColorStop(1,'#3f8f2a');x.fillStyle=g;edge(1,.86);x.fill();edge(-1,.86);x.fill();
+  for(let i=0;i<28;i++){const y=h-30-i*(h-60)/28;x.strokeStyle='rgba(20,60,10,.35)';x.lineWidth=2;for(const s of[-1,1]){x.beginPath();x.moveTo(cx,y);x.lineTo(cx+s*(cx-30)*Math.sin(Math.PI*(1-i/28)*.95+.1),y-40);x.stroke()}}
+  x.strokeStyle='#d8e89a';x.lineWidth=6;x.beginPath();x.moveTo(cx,h);x.lineTo(cx,10);x.stroke()});
 export const PALMTEX=canvasTex(256,1024,(x,w,h)=>{const cx=w/2;
   for(let i=0;i<58;i++){const t=i/57,y=h-18-t*(h-40),L=(cx-6)*Math.pow(Math.sin(Math.PI*(.06+.94*t)),.55)*(.9+Math.random()*.15);
     for(const s of[-1,1]){const ex=cx+s*L,ey=y-L*.62,wd=5.5*(1-t*.5)+Math.random()*1.5;

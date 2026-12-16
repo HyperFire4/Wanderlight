@@ -63,3 +63,56 @@ export function palmCrownGeo(){const parts=[];
   for(let k=0;k<9;k++)frond(5.6,2.7,.12,k/9*6.283,.32,.085,'#f2f2e6');
   for(let k=0;k<3;k++)frond(4.2,1.8,-.75,k*2.1+1,.1,.02,'#b09060');
   return merge(parts)}
+
+/* ---------- stylised palms: thick ringed trunks that curve, broad bright fronds, coconuts ---------- */
+const PALM_CURVES=[
+  [[0,0],[.9,2.2],[1.25,4.6],[.95,6.8],[1.7,8.9]],                 // tall S-curve
+  [[0,0],[1.4,1.1],[3.4,2.1],[5.7,2.7],[7.6,3.5],[8.7,4.7]],         // leaning far out over the sand
+  [[0,0],[.5,2],[1.9,3.9],[3.6,5.4],[4.4,7.1]]];                      // gentle lean
+function ringedTrunk(pts,r0,yaw=0){const curve=new THREE.CatmullRomCurve3(pts.map(([x,y])=>new THREE.Vector3(x,y,0)));const S=46,A=11,L=curve.getLength(),rings=L/.42;
+  const pos=[],col=[],idx=[];const T=new THREE.Vector3(),N=new THREE.Vector3(),B=new THREE.Vector3(),P=new THREE.Vector3(),Z=new THREE.Vector3(0,0,1);
+  const dark=C('#5a4028'),mid=C('#9a7048'),lite=C('#b48a5c'),c=new THREE.Color();
+  for(let s=0;s<=S;s++){const t=s/S;curve.getPointAt(t,P);curve.getTangentAt(t,T);N.crossVectors(Z,T).normalize();B.crossVectors(T,N).normalize();
+    const ph=(t*rings)%1,ring=Math.pow(1-ph,2.2),r=r0*(1-.38*t)*(1+.55*Math.exp(-t*14))*(1+.13*ring);
+    c.copy(mid).lerp(lite,ring*.6).lerp(dark,Math.pow(ph,6)*.9);
+    for(let a=0;a<A;a++){const q=a/A*6.2832;const v=P.clone().addScaledVector(N,Math.cos(q)*r).addScaledVector(B,Math.sin(q)*r);pos.push(v.x,v.y,v.z);const sh=.9+.15*Math.sin(q*3+s);col.push(c.r*sh,c.g*sh,c.b*sh)}}
+  for(let s=0;s<S;s++)for(let a=0;a<A;a++){const b=(a+1)%A,i0=s*A+a,i1=s*A+b,i2=(s+1)*A+a,i3=(s+1)*A+b;idx.push(i0,i2,i1,i1,i2,i3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+  g.rotateY(yaw);const top=curve.getPointAt(1),tan=curve.getTangentAt(1);top.applyAxisAngle(_Y,yaw);tan.applyAxisAngle(_Y,yaw);return {g,top,tan}}
+const _Y=new THREE.Vector3(0,1,0);
+function palmSet(v){if(palmSet.c[v])return palmSet.c[v];const trunks=[];
+  if(v<3)trunks.push(ringedTrunk(PALM_CURVES[v],.36));
+  else{trunks.push(ringedTrunk(PALM_CURVES[0],.32,0),ringedTrunk(PALM_CURVES[2].map(([x,y])=>[x*.9,y*.85]),.27,2.3),ringedTrunk(PALM_CURVES[2].map(([x,y])=>[x*.7,y*.7]),.24,-2.1))}
+  return palmSet.c[v]=trunks}
+palmSet.c={};
+export function palm2TrunkGeo(v){const parts=[];for(const t of palmSet(v)){parts.push([t.g,'attr']);
+    for(let i=0;i<5;i++){const a=i*1.26+v;parts.push([blob(.22,t.top.x+Math.cos(a)*.3,t.top.y-.35-Math.random()*.2,t.top.z+Math.sin(a)*.3,1.05,i+v,.05,8,6),i%2?'#5a3e22':'#6e4a26'])}
+    parts.push([blob(.36,t.top.x,t.top.y+.05,t.top.z,.75,3,.08,8,6),'#7c6a34'])}
+  return merge(parts)}
+export function palm2CrownGeo(v){const parts=[];
+  for(const t of palmSet(v)){const n=9,tilt=Math.atan2(t.tan.x,t.tan.y)*.3;
+    for(let k=0;k<n;k++){const len=4.2+Math.random()*.9,wid=1.6+Math.random()*.25,g=new THREE.PlaneGeometry(wid,len,4,12),q=g.attributes.position;
+      const lift=.55+Math.random()*.2,droop=.11+Math.random()*.03;
+      for(let i=0;i<q.count;i++){const vv=q.getY(i)+len/2,x=q.getX(i),y=lift*vv-droop*vv*vv-Math.abs(x)*.55;q.setXYZ(i,x,y,vv)}
+      g.computeVertexNormals();g.rotateX(-(k%2?.05:.3));g.rotateY(k/n*6.2832+Math.random()*.3);g.rotateZ(-tilt);g.translate(t.top.x,t.top.y,t.top.z);parts.push([g,k%3?'#ffffff':'#e8f2d0'])}}
+  return merge(parts)}
+
+/* ---------- gulmohar: a wide umbrella of flame-orange blossom ---------- */
+export function gulmoharGeo(s){const bk='#4a3628',p=[[trunk(.42,.26,3.2,.1,10),bk,true]];
+  for(let i=0;i<5;i++){const a=s+i*1.26,x=Math.cos(a)*3.4,z=Math.sin(a)*3.4;p.push([limb(0,2.9,0,x*.8,5.1,z*.8,.2),bk,true])}
+  const G=['#e8461f','#f2602a','#d8351c','#f58a33','#5d8a37'];
+  [[0,5.9,0,2.6],[3,5.4,.5,2.1],[-2.8,5.5,-.6,2.2],[.6,5.3,2.9,2],[-.7,5.2,-2.9,2],[2,5.8,-2,1.7],[-1.9,5.9,1.9,1.7]].forEach(([x,y,z,r],i)=>leafy(p,r,x,y,z,.5,G[i%G.length],16,s+i*2,true,i%G.length===4?'#3d5c26':'#9a2a14'));
+  return merge(p)}
+/* ---------- jacaranda: a lighter, airy violet canopy ---------- */
+export function jacarandaGeo(s){const bk='#5a4a42',p=[[trunk(.3,.2,3.6,.2,9),bk,true],[branch(.16,2.6,.7,s,3),bk,true],[branch(.15,2.4,.8,s+2.6,3.3),bk,true]];
+  const G=['#8f6ad8','#a07ce6','#7c5ccc','#b896f0'];
+  [[0,6.4,0,2.2],[1.9,5.7,.5,1.7],[-1.8,5.9,-.4,1.8],[.4,5.6,1.9,1.6],[-.4,5.5,-1.9,1.6],[.2,7.4,.2,1.4]].forEach(([x,y,z,r],i)=>leafy(p,r,x,y,z,.7,G[i%4],13,s+i*3,true,'#5e44a0'));
+  return merge(p)}
+/* ---------- banyan: broad, heavy canopy with aerial roots dropping to the ground ---------- */
+export function banyanGeo(s){const bk='#6a5a48',p=[];
+  for(let i=0;i<4;i++){const a=s+i*1.57,o=.35;p.push([trunk(.5,.36,3.4,0,8),(x,y,z,nx,ny,nz,c)=>c.set(vn(y*2+i,Math.atan2(z,x)*3)>.6?'#5a4a3a':bk),true]);p[p.length-1][0].translate(Math.cos(a)*o,0,Math.sin(a)*o)}
+  for(let i=0;i<6;i++){const a=s+i*1.05,x=Math.cos(a)*5.2,z=Math.sin(a)*5.2;p.push([limb(0,3,0,x,4.6,z,.26),bk,true]);
+    for(let k=0;k<3;k++){const f=.45+k*.22,rx=x*f+(Math.random()-.5),rz=z*f+(Math.random()-.5),top=4.2+f*.4;p.push([limb(rx,top,rz,rx+(Math.random()-.5)*.3,-.2,rz+(Math.random()-.5)*.3,.07+Math.random()*.05),'#7a6852',true])}}
+  const G=['#3f6e2e','#4a7a34','#36622a','#55853a'];
+  [[0,6,0,3],[3.6,5.4,.8,2.5],[-3.5,5.5,-.7,2.6],[.7,5.3,3.6,2.4],[-.8,5.2,-3.6,2.4],[2.6,5.6,-2.6,2.2],[-2.6,5.7,2.6,2.2],[0,7.2,0,2.2]].forEach(([x,y,z,r],i)=>leafy(p,r,x,y,z,.55,G[i%4],16,s+i*2));
+  return merge(p)}
