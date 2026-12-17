@@ -28,7 +28,16 @@ export const steps=[
  ['Raising the sky stacks and floating islands',buildSkyworld],
  ['Planting the forest',()=>{
    /* about a third of the pine spots now grow gulmohar, jacaranda or banyan instead */
-   const keep=(a)=>a.filter((_,i)=>i%3!==2),swap=[...P.pine,...P.pineT].filter((_,i)=>i%3===2),pick=k=>swap.filter((_,i)=>i%3===k);
+   const keep0=(a)=>a.filter((_,i)=>i%3!==2),swap=[...P.pine,...P.pineT].filter((_,i)=>i%3===2),G={pine:keep0(P.pine),pineT:keep0(P.pineT),gul:swap.filter((_,i)=>i%3===0),jac:swap.filter((_,i)=>i%3===1),ban:swap.filter((_,i)=>i%3===2)};
+   /* give every tree room: bigger canopies claim their space first, anything that would sit inside another canopy is dropped */
+   {const R={ban:5.8,gul:4.4,oak:3.8,mango:3.4,jac:3.3,palm:2.1,pineT:2.5,birchG:2.3,birchY:2.3,pine:2.1,cyp:1.3},all=[];
+    for(const k of['oak','birchG','birchY','cyp','mango','palm'])G[k]=P[k];
+    for(const k in G)for(const p of G[k])all.push({k,p,r:R[k]});all.sort((a,b)=>b.r-a.r);
+    const cell=new Map(),key=(x,z)=>Math.floor(x/8)*1000+Math.floor(z/8),kept={};for(const k in G)kept[k]=[];
+    for(const e of all){const [x,,z]=e.p;let ok=true;for(let i=-1;i<=1&&ok;i++)for(let j=-1;j<=1&&ok;j++){const c=cell.get(key(x+i*8,z+j*8));if(c)for(const o of c){if(Math.hypot(o.p[0]-x,o.p[2]-z)<(o.r+e.r)*.66){ok=false;break}}}
+      if(ok){kept[e.k].push(e.p);const k=key(x,z);if(!cell.has(k))cell.set(k,[]);cell.get(k).push(e)}}
+    for(const k in kept)G[k]=kept[k];for(const k of['oak','birchG','birchY','cyp','mango','palm'])P[k]=G[k]}
+   const keep=a=>a===P.pine?G.pine:G.pineT,pick=k=>[G.gul,G.jac,G.ban][k];
    plant([{geo:pineGeo(false),...plainLeaf()}],keep(P.pine),{scale:()=>rnd(.75,1.3)});
    plant([{geo:pineGeo(true),...plainLeaf()}],keep(P.pineT),{scale:()=>rnd(.8,1.35)});
    plant([{geo:gulmoharGeo(4),...foliage(LEAFW,.22)}],pick(0),{scale:()=>rnd(.85,1.2)});

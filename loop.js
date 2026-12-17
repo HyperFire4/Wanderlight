@@ -20,6 +20,12 @@ import {drawMinimap} from './minimap.js';
 import {ride,rideStep,rideCamera,updateDragon,floorAt,callDragon,NAME} from './dragon.js';
 import {splashBurst,updateWaterFx} from './waterfx.js';
 import {SEA_R} from './island.js';
+/* start screen: a slow drift around Kinara, rising and falling, always looking back at the island */
+let cine=null,cineT0=null;
+function cinematic(T){if(!cine)cine={x:pl.x,y:pl.y,z:pl.z,yaw:pl.yaw,pitch:pl.pitch};if(cineT0===null)cineT0=T;const t=(T-cineT0)*.028+2.2;
+  const r=255+25*Math.sin(t*1.7),x=Math.cos(t)*r,z=Math.sin(t)*r,y=48+16*Math.sin(t*1.3);pl.x=x;pl.z=z;pl.y=y;
+  camera.position.set(x,y,z);camera.lookAt(Math.cos(t+.55)*90,14,Math.sin(t+.55)*90)}
+export function endCinematic(){if(cine){pl.x=cine.x;pl.y=cine.y;pl.z=cine.z;pl.yaw=cine.yaw;pl.pitch=cine.pitch;cine=null}}
 function toast(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),4200)}
 import {pushOut,surfaceBelow} from './solids.js';
 import {groundH} from './terrain.js';
@@ -83,6 +89,7 @@ export function frame(){
   camera.rotation.set(0,0,0);camera.rotateY(pl.yaw);camera.rotateX(pl.pitch);if(gear.bank)camera.rotateZ(gear.bank);
   if(ride.on&&ride.roll)camera.rotateZ(ride.roll);
   updateDragon(dt,T);rideCamera();updateWaterFx(dt);
+  if(!started&&STATE.ready)cinematic(T);
   updateGear(dt,T);
   sky.position.copy(camera.position);if(near)near.userData.U.uCam.value.copy(camera.position);
   if(water)water.position.set(Math.round(pl.x/4)*4,0,Math.round(pl.z/4)*4);
@@ -95,10 +102,17 @@ export function frame(){
   for(const b of birds){if(!b.visible)continue;const i=b.userData.i,a=T*.11+i*.9,r=26+i*5;
     b.position.set(BC.x+Math.cos(a)*r,44+Math.sin(T*.5+i)*3+i,BC.z+Math.sin(a)*r);b.rotation.set(0,-a,0);
     const f=Math.sin(T*7+i*1.7)*.55;b.userData.l.rotation.z=f;b.userData.r.rotation.z=-f}
-  if(motes&&fno%2===0){const a=motes.geometry.attributes.position,nt=W.night.value;for(let i=0;i<a.count;i++){
-      const ub=UW.under;let x=a.getX(i)+Math.sin(T*(ub?2:.3)+i)*(ub?.01:.008+nt*.04),y=a.getY(i)+(ub?.05+(i%5)*.012:.006+Math.sin(T*.7+i*1.3)*nt*.02),z=a.getZ(i)+Math.cos(T*.25+i)*(ub?.01:nt*.04);
-      const dx=x-pl.x,dz=z-pl.z;if(dx>30)x-=60;if(dx<-30)x+=60;if(dz>30)z-=60;if(dz<-30)z+=60;
-      if(y>pl.y+12)y=pl.y-4;if(y<pl.y-6)y=pl.y+8;a.setXYZ(i,x,y,z)}a.needsUpdate=true}
+  /* motes: pollen by day, fireflies at night, specks underwater. Above water they only live over land, a few metres off the shore, and on sky islands and stack tops */
+  if(motes&&fno%2===0){const a=motes.geometry.attributes.position,nt=W.night.value,ub=UW.under;if(!motes.base)motes.base=new Float32Array(a.count).fill(-1e9);const base=motes.base;
+    for(let i=0;i<a.count;i++){let x=a.getX(i),y=a.getY(i),z=a.getZ(i);
+      if(ub){x+=Math.sin(T*2+i)*.01;y+=.05+(i%5)*.012;z+=Math.cos(T*.25+i)*.01;const dx=x-pl.x,dz=z-pl.z;if(dx>30)x-=60;if(dx<-30)x+=60;if(dz>30)z-=60;if(dz<-30)z+=60;if(y>pl.y+12)y=pl.y-4;if(y<pl.y-6)y=pl.y+8;base[i]=-1e9;a.setXYZ(i,x,y,z);continue}
+      x+=Math.sin(T*.3+i)*(.008+nt*.04);y+=.006+Math.sin(T*.7+i*1.3)*nt*.02;z+=Math.cos(T*.25+i)*nt*.04;
+      const out=Math.abs(x-pl.x)>32||Math.abs(z-pl.z)>32||y>base[i]+7||y<base[i]+.15;
+      if(out||base[i]===-1e9){if(((i+fno)&7)!==0&&!out){a.setXYZ(i,x,y,z);continue}
+        const nx=pl.x+(Math.random()-.5)*60,nz=pl.z+(Math.random()-.5)*60,g=groundH(nx,nz),s=surfaceBelow(nx,nz,pl.y+40);let b=-1e9;
+        if(s>SURF&&s>g)b=s;else if(g>-2.2)b=Math.max(g,SURF);
+        if(b>-1e9){base[i]=b;x=nx;z=nz;y=b+.4+Math.random()*4.5}else{base[i]=-1e9;y=-9999}}
+      a.setXYZ(i,x,y,z)}a.needsUpdate=true}
   if(ac&&started&&fno%15===0){const h=H(pl.x,pl.z);oceanG.gain.setTargetAtTime(clamp(1-(h-1)/26,.12,1)*.55,ac.currentTime,.5);
     windG.gain.setTargetAtTime(.06+clamp(h/40,0,1)*.2+(gear.glide?clamp(gear.v/40,0,.45):0),ac.currentTime,.3)}
   if(STATE.ready){if(composer&&QUAL[qi].post)composer.render();else renderer.render(scene,camera);if(started)drawMinimap()}

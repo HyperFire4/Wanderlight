@@ -21,36 +21,97 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="view"></div>
 
 <style>
-#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:linear-gradient(180deg,rgba(40,36,84,.6) 0%,rgba(233,141,140,.22) 55%,rgba(30,27,58,.78) 100%);transition:opacity .8s}
+/* cinematic start: the camera drifts over Kinara behind a big title */
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:clamp(40px,11vh,120px) 20px max(28px,env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(18,14,44,.62) 0%,rgba(18,14,44,0) 34%,rgba(18,14,44,0) 62%,rgba(18,14,44,.7) 100%);transition:opacity 1.1s;cursor:pointer;text-align:center}
 #start.gone{opacity:0;pointer-events:none}
-.card{text-align:center;max-width:620px}
-.card h1{font-weight:300;font-size:clamp(36px,8.5vw,92px);line-height:1;letter-spacing:.14em;margin:0 0 10px;padding-left:.14em;text-shadow:0 2px 30px rgba(255,180,120,.45)}
-.card .region{font-size:14px;letter-spacing:.08em;opacity:.8;margin:0 0 6px}
-.card p{margin:0 auto 26px;max-width:44ch;font-size:17px;opacity:.92}
-#go{background:var(--sun);color:#3b2a2a;border:0;border-radius:999px;padding:14px 38px;font-weight:600;font-size:17px;min-height:48px;box-shadow:0 6px 30px rgba(255,190,120,.45);transition:transform .2s}
-#go:hover{transform:translateY(-2px)}
-#go:disabled{opacity:.6;cursor:wait}
-.keys{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin-top:26px;font-size:14px;opacity:.85}
-.keys b{font-weight:600;border:1px solid rgba(255,247,236,.5);border-radius:6px;padding:1px 7px;margin-right:6px}
-#status{margin-top:14px;font-size:14px;opacity:.8;min-height:1.5em}
+.ttl h1{font-weight:300;font-size:clamp(38px,9vw,104px);line-height:1;letter-spacing:.32em;margin:0;padding-left:.32em;text-shadow:0 2px 40px rgba(255,180,120,.45);animation:rise 2.4s ease-out both}
+.ttl .region{font-size:14px;letter-spacing:.24em;text-transform:uppercase;opacity:.8;margin:14px 0 0;animation:rise 2.4s .5s ease-out both}
+.ttl p{margin:10px auto 0;font-size:16px;opacity:.75;max-width:40ch;animation:rise 2.4s .9s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.bottom{display:flex;flex-direction:column;align-items:center;gap:18px}
+#go{background:none;border:0;color:inherit;font-size:clamp(16px,2.2vw,20px);letter-spacing:.14em;padding:8px 16px;min-height:44px;cursor:pointer}
+#go:not(:disabled){animation:breathe 2.6s ease-in-out infinite}
+#go:disabled{opacity:.7;cursor:wait;letter-spacing:.08em}
+#go:focus,#go:focus-visible{outline:none}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+#status{font-size:13px;opacity:.7;min-height:1.2em;margin-top:-12px}
+.links{display:flex;gap:6px 26px;flex-wrap:wrap;justify-content:center}
+.links button{background:none;border:0;color:inherit;font-size:14px;letter-spacing:.06em;opacity:.78;padding:8px 4px;min-height:40px;border-bottom:1px solid transparent}
+.links button:hover,.links button:focus-visible{opacity:1;border-bottom-color:var(--sun);outline:none}
+/* the info sheet: one panel with tabs */
+#sheetBg{position:fixed;inset:0;display:none;place-items:center;padding:16px;background:rgba(12,10,30,.45);z-index:8}
+#sheetBg.open{display:grid}
+#sheet2{width:min(640px,100%);max-height:min(82vh,640px);overflow:auto;border-radius:18px;background:rgba(26,23,52,.92);border:1px solid rgba(255,247,236,.2);backdrop-filter:blur(10px);text-align:left;cursor:default}
+#sheet2 .tabs{display:flex;gap:4px;padding:10px 12px 0;border-bottom:1px solid rgba(255,247,236,.14);position:sticky;top:0;background:rgba(26,23,52,.97)}
+#sheet2 .tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;font-size:14px;opacity:.7;min-height:44px}
+#sheet2 .tabs button.on{opacity:1;border-bottom-color:var(--sun)}
+#sheet2 .x{margin-left:auto;font-size:20px;opacity:.7}
+#sheet2 section{display:none;padding:18px 22px 22px}
+#sheet2 section.on{display:block}
+#sheet2 h3{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;opacity:.6;margin:16px 0 8px}
+#sheet2 h3:first-child{margin-top:0}
+.klist{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:14px;align-items:center}
+.klist b{font-weight:600;border:1px solid rgba(255,247,236,.4);border-radius:6px;padding:2px 8px;font-size:13px;justify-self:start;white-space:nowrap}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,247,236,.1);font-size:15px}
+.srow button{background:rgba(255,247,236,.08);border:1px solid rgba(255,247,236,.25);border-radius:999px;padding:7px 16px;font-size:14px;min-height:40px}
+.muted{opacity:.7;font-size:14px}
+#sheet2 a{color:inherit}
 </style>
 <div id="start">
-  <div class="card">
+  <div class="ttl">
     <h1>WANDERLIGHT</h1>
     <div class="region">Region one · Kinara</div>
-    <p>An island at the edge of evening. Stay for the night: the sky is worth it.</p>
-    <button id="go" disabled>Loading…</button>
-    <div id="status">Preparing the world</div>
+    <p>An island at the edge of evening.</p>
+  </div>
+  <div class="bottom">
+    <button id="go" disabled>Preparing the world…</button>
+    <div id="status"></div>
+    <nav class="links" aria-label="Start menu">
+      <button data-tab="controls">Controls</button><button data-tab="phone">Phone</button><button data-tab="settings">Settings</button><button data-tab="credits">Credits</button>
+    </nav>
+  </div>
+</div>
+<div id="sheetBg" role="dialog" aria-modal="true" aria-label="Information">
+ <div id="sheet2">
+  <div class="tabs" role="tablist"><button data-tab="controls">Controls</button><button data-tab="phone">Phone</button><button data-tab="settings">Settings</button><button data-tab="credits">Credits</button><button class="x" id="sheetX" aria-label="Close">×</button></div>
+  <section data-sec="controls">
+    <h3>Keyboard and mouse</h3>
+    <div class="klist">
+      <b>W A S D</b><span>Walk</span><b>Mouse</b><span>Look around</span><b>Shift</b><span>Run</span>
+      <b>Space</b><span>Jump, swim up, open the glider in the air</span><b>C</b><span>Dive</span>
+      <b>F</b><span>Call Nila, or get off</span><b>R</b><span>Sea scooter (in the water)</span>
+      <b>N</b><span>Whole-island map</span><b>T</b><span>Change the time of day</span><b>M</b><span>Sound on or off</span><b>H</b><span>Hide the interface</span>
+    </div>
+    <h3>Riding Nila</h3>
+    <div class="klist"><b>Look</b><span>Steer</span><b>W / S</b><span>Faster / slower</span><b>Shift</b><span>Sprint</span><b>Space</b><span>Climb, or take off</span><b>C</b><span>Dive, or land</span></div>
+    <h3>Touch screen</h3>
+    <div class="klist"><b>Left thumb</b><span>Walk</span><b>Right thumb</b><span>Look</span><b>Jump · Dive</b><span>Buttons on the right</span><b>Mounts</b><span>Dragon and sea scooter</span></div>
+    <h3>Gamepad</h3>
+    <div class="klist"><b>Sticks</b><span>Walk and look</span><b>A</b><span>Jump or up</span><b>B</b><span>Dive or down</span><b>RB</b><span>Run</span><b>LB</b><span>Call Nila</span><b>D-pad down</b><span>Sea scooter</span><b>Y</b><span>Time of day</span></div>
+  </section>
+  <section data-sec="phone">
     <div class="pairing" id="pad">
       <canvas id="padQR" width="148" height="148" aria-label="QR code to open the phone controller"></canvas>
       <div class="ptext"><b>Use your phone as a controller</b><span>Scan the code, or open <span id="padLink"></span> and enter <b id="padCode">······</b></span><span class="pstat" id="padStatus">Connecting…</span><span class="pnote">A gamepad also works: plug it in or pair it, then press A.</span></div>
     </div>
-    <div class="credit">Dragon model: <a href="https://sketchfab.com/endlessvoidmc" target="_blank" rel="noopener">Demon_dragon by endlessvoidmc</a>, CC BY 4.0, recoloured</div>
-    <div class="keys" id="keys">
-      <span><b>W A S D</b>walk</span><span><b>Mouse</b>look</span><span><b>Shift</b>run</span><span><b>Space</b>jump / swim up</span><span><b>C</b>dive</span><span><b>Space in the air</b>glider</span><span><b>F</b>call or leave the dragon</span><span><b>R</b>underwater scooter</span><span><b>N</b>map</span><span><b>T</b>pause time</span><span><b>H</b>hide interface</span><span><b>M</b>sound</span>
-    </div>
-  </div>
+    <p class="muted phoneOnly">To use your phone as a controller, open Wanderlight on a laptop or TV, then scan the code shown here.</p>
+  </section>
+  <section data-sec="settings">
+    <div class="srow"><span>Graphics quality</span><button id="sQ">Medium</button></div>
+    <div class="srow"><span>Sound</span><button id="sSnd">On</button></div>
+    <p class="muted" style="margin-top:14px">Lower quality runs smoother on phones and older laptops.</p>
+  </section>
+  <section data-sec="credits">
+    <p>Wanderlight is an exploration game. No missions, just the island, the sea and the sky.</p>
+    <h3>Dragon model</h3>
+    <p class="muted"><a href="https://sketchfab.com/endlessvoidmc" target="_blank" rel="noopener">Demon_dragon by endlessvoidmc</a>, CC BY 4.0. Recoloured and simplified for the web.</p>
+    <h3>Built with</h3>
+    <p class="muted">three.js, PeerJS and Vite. Everything else is generated in code.</p>
+  </section>
+ </div>
 </div>
+<script type="module" src="./startmenu.js"></script>
 
 <style>
 #hud{position:fixed;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 200px);transition:opacity .4s}
@@ -101,19 +162,19 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="ptext"><b>Phone controller</b><span>Scan with your phone to connect</span><span class="pstat" id="padStatus2"></span><button id="padClose">Close</button></div></div></div>
 <div id="toast" role="status"></div>
 <style>
-.pairing{display:flex;gap:14px;align-items:center;text-align:left;margin:22px auto 0;max-width:440px;padding:12px;border-radius:14px;background:rgba(30,27,58,.45);border:1px solid rgba(255,247,236,.2)}
+.pairing{display:flex;gap:14px;align-items:center;text-align:left;margin:0;padding:12px;border-radius:14px;background:rgba(30,27,58,.45);border:1px solid rgba(255,247,236,.2)}
 .pairing canvas,#padPanel canvas{border-radius:8px;flex:none;width:118px;height:118px}
 .ptext{display:flex;flex-direction:column;gap:4px;font-size:14px}
 .ptext b{font-weight:600}
 .pstat{opacity:.85}.pstat.ok{color:#7affc8}
 .pnote{opacity:.65;font-size:13px}
 @media(max-width:640px),(pointer:coarse){.pairing{display:none!important}}
+.phoneOnly{display:none}@media(max-width:640px),(pointer:coarse){.phoneOnly{display:block}}
 #padPanel{position:fixed;right:12px;top:64px;display:none}
 #padPanel.open{display:block}
 #padPanel .pinner{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:rgba(30,27,58,.8);border:1px solid rgba(255,247,236,.25);backdrop-filter:blur(8px)}
 #padPanel button{margin-top:6px;align-self:flex-start;background:transparent;border:1px solid rgba(255,247,236,.4);border-radius:999px;padding:5px 12px;font-size:13px}
 #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-80px);background:rgba(30,27,58,.85);border:1px solid rgba(255,247,236,.3);border-radius:999px;padding:8px 16px;font-size:14px;transition:transform .35s;pointer-events:none}
-.credit{font-size:11px;opacity:.6;margin-top:10px}.credit a{color:inherit}
 #toast.show{transform:translate(-50%,0)}
 </style>
 

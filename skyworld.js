@@ -174,7 +174,10 @@ const glowy=(mat,amt,mode)=>{const prev=mat.onBeforeCompile;mat.onBeforeCompile=
 const PETAL=canvasTex(256,256,(x)=>{for(let i=0;i<200;i++){const a=Math.random()*6.283,r=Math.pow(Math.random(),.55)*90,px=128+Math.cos(a)*r,py=128+Math.sin(a)*r,L=14+Math.random()*12;
   x.save();x.translate(px,py);x.rotate(a+(Math.random()-.5)*1.5);x.fillStyle=`hsl(0,0%,${68+Math.random()*32}%)`;x.beginPath();x.moveTo(-L*.5,0);x.quadraticCurveTo(0,-L*.32,L*.5,0);x.quadraticCurveTo(0,L*.32,-L*.5,0);x.fill();x.restore()}});
 const FLORA=['#d8408f','#9a4fe0','#4f74e8','#e8609e','#6a5cf0','#e04a6a'];
-function flora(pts){if(!pts.length)return;const sh=R;
+function flora(pts){if(!pts.length)return;
+  /* keep plants on the sky tops from growing into each other */
+  {const kept=[],cell=new Map(),k=(x,z)=>Math.floor(x/4)*100000+Math.floor(z/4);for(const p of pts){let ok=true;for(let i=-1;i<=1&&ok;i++)for(let j=-1;j<=1&&ok;j++){const c=cell.get(k(p[0]+i*4,p[2]+j*4));if(c)for(const q of c)if(Math.hypot(q[0]-p[0],q[2]-p[2])<3.4){ok=false;break}}
+    if(ok){kept.push(p);const kk=k(p[0],p[2]);if(!cell.has(kk))cell.set(kk,[]);cell.get(kk).push(p)}}pts=kept}const sh=R;
   const pick=(p,f)=>p.filter(()=>R()<f);
   const trees=[],bush=[],fern=[],tall=[];for(const p of pts){const u=R();(u<.42?trees:u<.52?tall:u<.78?bush:fern).push(p)}
   const leaf=a=>({mat:sway(new THREE.MeshLambertMaterial({vertexColors:true}),a,'leaf')});
