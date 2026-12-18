@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {MOBILE} from './util.js';
 import {TIME} from './scene.js';
 import {merge} from './helpers.js';
-import {BASTION,BASTION_TOWERS,BUILDINGS,FOUNTAIN,GATE,GATEHOUSE,RAMP,WALL,bounds} from './castleplan.js';
+import {BASTION,BASTION_TOWERS,BUILDINGS,FOUNTAIN,GATE,GATEHOUSE,RAMP,WALL,bounds,FLYING,ARCADE} from './castleplan.js';
 import {PAL,SAND,BAST,TRIM,slate,Bx,Cy,Cone,gable,gableEnds} from './castle.js';
 
 let seed=777;const R=()=>{seed=seed*16807%2147483647;return (seed-1)/2147483646};
@@ -45,6 +45,16 @@ function merlons(B,M,u0,u1,y,col,th=.6,step=2.1){const L=u1-u0;B.s.push([on(M,Bx
 /* a ring of battlements on a round tower */
 function ringMerlons(B,x,z,r,y,col){B.s.push([Cy(r+.35,r+.35,1.05,x,y,z,LO?12:20,true),col],[Cy(r+.05,r+.05,1.05,x,y,z,LO?12:20,true).scale(1,1,1),col]);
   const n=Math.max(6,Math.round(r*2*Math.PI/2.1));for(let i=0;i<n;i++){const a=i/n*6.2832;B.s.push([Bx(.9,.75,.5,x+Math.cos(a)*(r+.1),y+1.05+.37,z+Math.sin(a)*(r+.1),-a+Math.PI/2),col])}}
+/* ornament: a pinnacle (slim shaft, steep cap, gilded knob), a finial with a weather vane, a row of corbels, ridge cresting, a gargoyle */
+function pinnacle(B,x,y,z,s=1){B.s.push([Bx(.55*s,1.6*s,.55*s,x,y+.8*s,z),SAND],[Cone(.42*s,2.4*s,x,y+1.6*s,z,4,Math.PI/4),slate]);if(!LO)B.s.push([new THREE.SphereGeometry(.13*s,5,3).translate(x,y+4.1*s,z),GOLD])}
+function finial(B,x,y,z,s=1,vane=false){B.s.push([Cy(.05*s,.03*s,1.8*s,x,y,z,4),GOLD],[new THREE.SphereGeometry(.2*s,6,4).translate(x,y+.5*s,z),GOLD]);
+  if(vane&&!LO)B.s.push([Bx(1.4*s,.5*s,.04,x+.5*s,y+1.4*s,z),GOLD],[Bx(.06,.06,.9*s,x,y+1.1*s,z),GOLD])}
+function goldBand(B,x,y,z,r,seg){B.s.push([Cy(r,r*.97,.35,x,y,z,seg,true),GOLD])}
+function corbels(B,M,u0,u1,y,col=TRIM){if(LO)return;const n=Math.max(1,Math.round((u1-u0)/1.05));for(let i=0;i<n;i++){const u=u0+(i+.5)*(u1-u0)/n;B.s.push([on(M,Bx(.34,.7,.55,u,y-.35,.2)),col]);B.s.push([on(M,Bx(.34,.25,.35,u,y-.82,.12)),col])}}
+function ringCorbels(B,x,z,r,y,col=TRIM){if(LO)return;const n=Math.max(8,Math.round(r*2*Math.PI/1.05));for(let i=0;i<n;i++){const a=i/n*6.2832;B.s.push([Bx(.34,.7,.55,x+Math.cos(a)*(r+.2),y-.35,z+Math.sin(a)*(r+.2),-a+Math.PI/2),col])}}
+function cresting(B,x0,x1,y,z){if(LO)return;for(let v=.8;v<x1-x0-.5;v+=1.4)B.s.push([Cone(.11,.75,x0+v,y,z,4),v%4.2<1.5?GOLD:'#2d333f'])}
+function gargoyle(B,x,y,z,dx,dz){if(LO)return;const a=Math.atan2(dz,dx);B.s.push([Bx(1.6,.35,.38,x+dx*.8,y,z+dz*.8,-a),TRIM],[Bx(.45,.5,.5,x+dx*1.55,y+.05,z+dz*1.55,-a),TRIM])}
+
 /* a waving banner on a pole */
 function flag(B,x,y,z,s=1){B.s.push([Cy(.07,.05,3.2*s,x,y,z,5),IRON],[new THREE.SphereGeometry(.16*s,6,4).translate(x,y+3.2*s,z),GOLD]);
   const g=new THREE.PlaneGeometry(2.4*s,1.4*s,8,2).translate(1.2*s,0,0);const c=[],P=g.attributes.position;
@@ -65,9 +75,9 @@ function tasks(B){const T=[];
       /* lanterns along the inner edge of the parapet */
       for(let u=a+6;u<b-3;u+=14)lamp(B,M.clone().multiply(new THREE.Matrix4().makeTranslation(0,0,WALL.thick-1.1)).multiply(new THREE.Matrix4().makeRotationY(Math.PI)),-u,1.65,.3)}});
   for(const [x,z,r] of BASTION_TOWERS)T.push(()=>{B.s.push([Cy(r,r,2.6-WALL.down,x,WALL.down,z,LO?14:24),BAST],[Cy(r+.35,r,.8,x,2.4,z,LO?14:24),TRIM]);ringMerlons(B,x,z,r,2.9,BAST);
-    B.s.push([Cy(r-.4,r-.4,.2,x,2.6,z,LO?14:24),'#9b8f7c']);if(x===50)B.s.push([Cy(2,2,4,x,2.9,z,12),SAND],[Cone(2.4,5,x,6.9,z,12),slate])});
+    B.s.push([Cy(r-.4,r-.4,.2,x,2.6,z,LO?14:24),'#9b8f7c']);if(x===50||x===-40){const tall=x===50?9:12;B.s.push([Cy(r*.62,r*.62,3.2,x,2.9,z,12),SAND],[Cone(r*.75,tall,x,6.1,z,LO?10:16),slate]);goldBand(B,x,6.1+tall*.35,z,r*.5,LO?10:16);finial(B,x,6.1+tall-.2,z,1)}else ringCorbels(B,x,z,r,2.4,BAST)});
   /* gatehouse: two square towers, the arch between them, a raised portcullis and the open gates */
-  T.push(()=>{for(const g of GATEHOUSE){const h=g.h-WALL.down;B.s.push([Bx(g.s,h,g.s,g.x,WALL.down+h/2,g.z),BAST],[Bx(g.s+.5,.4,g.s+.5,g.x,g.h-.2,g.z),TRIM],[Cone(g.s*.78,g.roof,g.x,g.h,g.z,4,Math.PI/4),slate]);
+  T.push(()=>{for(const g of GATEHOUSE){const h=g.h-WALL.down;B.s.push([Bx(g.s,h,g.s,g.x,WALL.down+h/2,g.z),BAST],[Bx(g.s+.5,.4,g.s+.5,g.x,g.h-.2,g.z),TRIM],[Cone(g.s*.78,g.roof,g.x,g.h,g.z,4,Math.PI/4),slate]);finial(B,g.x,g.h+g.roof-.2,g.z,.9);for(const [dx,dz] of[[-1,-1],[1,-1],[-1,1],[1,1]])pinnacle(B,g.x+dx*g.s/2,g.h,g.z+dz*g.s/2,.8);for(const [nx,nz] of[[-1,0],[1,0],[0,-1],[0,1]])corbels(B,faceM(g.x,g.z,nx,nz,g.s/2),-g.s/2,g.s/2,g.h-.4);
       for(const [nx,nz] of [[-1,0],[1,0],[0,Math.sign(g.z)]]){const M=faceM(g.x,g.z,nx,nz,g.s/2);lancet(B,M,0,5.4,.9,2.2,R()<.6);if(!LO)lancet(B,M,0,1.3,.6,1.6,false)}}
     const M=faceM(GATE.x,0,-1,0,1.4);B.s.push([on(M,Bx(GATE.w+.1,11-GATE.h,2.8,0,(11+GATE.h)/2,-1.4)),BAST]);
     const ag=new THREE.BufferGeometry(),a=GATE.h-1.6,w=GATE.w/2;ag.setAttribute('position',new THREE.Float32BufferAttribute([-w,a,.02, 0,GATE.h,.02, -w,GATE.h,.02, w,a,.02, w,GATE.h,.02, 0,GATE.h,.02],3));ag.computeVertexNormals();B.s.push([on(M,ag),BAST]);
@@ -75,7 +85,7 @@ function tasks(B){const T=[];
     for(let i=-5;i<=5;i++)B.s.push([on(M,Bx(.1,2.2,.1,i*w/5.5,GATE.h-.6,-.9)),IRON]);for(let k=0;k<2;k++)B.s.push([on(M,Bx(GATE.w,.1,.1,0,GATE.h-.2-k*.9,-.9)),IRON]);
     for(const s of[-1,1])B.s.push([Bx(2.5,GATE.h-.9,.2,GATE.x+.2,(GATE.h-.9)/2,s*(w-.25)),WOOD]);
     merlons(B,faceM(GATE.x,0,-1,0,1.4),-GATE.w/2-.2,GATE.w/2+.2,11,BAST,.6,1.6);
-    for(const s of[-1,1])lamp(B,M,s*(w+1.2),4.3,.5);flag(B,GATEHOUSE[0].x,GATEHOUSE[0].h+GATEHOUSE[0].roof-.4,GATEHOUSE[0].z,.8)});
+    for(const s of[-1,1])lamp(B,M,s*(w+1.2),4.3,.5);});
   /* the ramp up to the gate: paving edged with low walls, and an outer gate at its foot */
   T.push(()=>{const dx=RAMP.x0-RAMP.x1,dy=-RAMP.y1,L=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),mx=(RAMP.x0+RAMP.x1)/2,my=RAMP.y1/2;
     for(const s of[-1,1]){const b=new THREE.BoxGeometry(L,7,.6);b.translate(0,-2.6,0);b.rotateZ(ang);b.translate(mx,my,s*(RAMP.w/2+.3));B.s.push([b,BAST]);
@@ -104,37 +114,61 @@ function building(B,b){const T=[],bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z
       /* u runs along (nz,-nx), so a door offset along the wall maps to u like this */
       const du=door?(nz!==0?(b.door.at||0)*nz:-(b.door.at||0)*nx):1e9;if(door)doorway(B,M,du,b.door.w,b.door.h);
       if(k==='+x'&&(b.apse||b.id==='palace'))return;
-      if(tall){if(bt){const n=Math.floor(half*2/4);for(let i=0;i<=n;i++){const u=-half+i*(2*half/n);B.s.push([on(M,Bx(.9,b.h*.82,1.3,u,b.h*.41,.65)),SAND],[on(M,Bx(.95,.7,1.45,u,b.h*.82+.1,.6)),TRIM]);
+      if(tall){if(bt){const n=Math.floor(half*2/4);for(let i=0;i<=n;i++){const u=-half+i*(2*half/n);B.s.push([on(M,Bx(.9,b.h*.82,1.3,u,b.h*.41,.65)),SAND],[on(M,Bx(.95,.4,1.45,u,b.h*.82,.6)),TRIM]);{const q=new THREE.Vector3(u,b.h*.82+.2,.65).applyMatrix4(M);pinnacle(B,q.x,q.y,q.z,.9)}
             if(i<n){const um=u+half/n;lancet(B,M,um,3.2,1.7,7.2,R()<.8)}}}
-        else if(door)rose(B,M,du,b.door.h+2.4,1.7);else lancet(B,M,0,3.2,1.7,7.2,true);return}
+        else if(door){rose(B,M,du,b.door.h+3,2.2);for(const sd of[-1,1]){const bx=new THREE.BoxGeometry(3.4,.35,.4);bx.rotateZ(-sd*.85);bx.translate(du+sd*1.05,b.door.h+.9,.35);B.s.push([on(M,bx),TRIM])}{const q=new THREE.Vector3(du,b.door.h+2.2,.35).applyMatrix4(M);finial(B,q.x,q.y,q.z,.7)}}else lancet(B,M,0,3.2,1.7,7.2,true);return}
       const step=b.kind==='tower'?(2*half>8?3.2:7):3.7,n=Math.max(1,Math.floor((2*half-1.6)/step));
       for(let f=0;f<b.floors;f++){if(b.kind==='tower'&&f===0)continue;for(let i=0;i<n;i++){const u=-half+.8+(i+.5)*(2*half-1.6)/n;if(Math.abs(u-du)<b.door.w/2+1.2&&f<1)continue;
           const w=b.kind==='tower'?1:1.25,h=Math.min(fh*.55,2.7);lancet(B,M,u,f*fh+fh*.3,w,h,R()<.62)}}});
     T.push(()=>{if(b.kind==='hall'){const alongX=hx>=hz||b.apse;B.s.push([gable(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,alongX,.6),slate],[gableEnds(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,alongX),SAND]);
         B.s.push([alongX?Bx(2*hx+1.4,.3,.3,cx,b.h+b.roof+.05,cz):Bx(.3,.3,2*hz+1.4,cx,b.h+b.roof+.05,cz),'#3d4554']);
+        if(alongX)cresting(B,bb.x0-.4,bb.x1+.4,b.h+b.roof+.2,cz);
+        /* gable ends: crow-stepped edges on the south range, a pinnacle on every peak */
+        for(const ex of alongX?[bb.x0,bb.x1]:[]){if(b.apse&&ex===bb.x1)continue;if(b.id==='palace'&&ex===bb.x1)continue;
+          if(b.stepGables){const n=5;for(const sd of[-1,1])for(let i=0;i<n;i++){const zc=cz+sd*hz*(1-(i+.5)/n),y=b.h+b.roof*(i+1)/n;B.s.push([Bx(.9,1.1,hz/n,ex,y-.2,zc),SAND],[Bx(1,.2,hz/n+.1,ex,y+.4,zc),TRIM])}}
+          pinnacle(B,ex,b.h+b.roof-.2,cz,1.1)}
+        for(const [x,z,dx,dz] of [[bb.x0,bb.z0,-1,-1],[bb.x1,bb.z0,1,-1],[bb.x0,bb.z1,-1,1],[bb.x1,bb.z1,1,1]])if(!b.turrets)gargoyle(B,x,b.h-.5,z,dx*.7,dz*.7);
+        if(b.arcade){/* a pointed-arch arcade along the courtyard side of the palace, with a lean-to slate roof */
+          const zc=bb.z0-3.4,cols=ARCADE().map(c=>c[0]);for(const x of cols)B.s.push([Cy(.3,.3,3.5,x,.35,zc,LO?6:10),TRIM],[Bx(.75,.35,.75,x,.18,zc),TRIM],[Bx(.8,.4,.8,x,4,zc),TRIM]);
+          for(let i=0;i<cols.length-1;i++){const xa=cols[i],xb=cols[i+1];if(xb-xa>4.5)continue;const w=(xb-xa)/2,m=(xa+xb)/2;
+            for(const sg of[1,-1]){const g=new THREE.BufferGeometry(),zf=zc-sg*.3;g.setAttribute('position',new THREE.Float32BufferAttribute(sg>0?[xa,4.2,zf, m,5.1,zf, xa,5.3,zf, xb,4.2,zf, xb,5.3,zf, m,5.1,zf]:[xa,4.2,zf, xa,5.3,zf, m,5.1,zf, xb,4.2,zf, m,5.1,zf, xb,5.3,zf],3));g.computeVertexNormals();B.s.push([g,SAND])}
+            for(const k of[-1,1]){const bx=new THREE.BoxGeometry(w*1.12,.22,.66);bx.rotateZ(-k*Math.atan2(.9,w));bx.translate(m+k*w/2,4.66,zc);B.s.push([bx,TRIM])}}
+          const xa=cols[0]-.6,xb=cols[cols.length-1]+.6;B.s.push([Bx(xb-xa,.6,.7,(xa+xb)/2,5.6,zc),TRIM]);
+          const rf=new THREE.BufferGeometry();rf.setAttribute('position',new THREE.Float32BufferAttribute([xa,5.9,zc-.4, xb,5.9,zc-.4, xa,7.1,bb.z0, xb,5.9,zc-.4, xb,7.1,bb.z0, xa,7.1,bb.z0],3));rf.computeVertexNormals();B.s.push([rf,slate]);
+          B.s.push([Bx(xb-xa,.15,3.4,(xa+xb)/2,5.35,zc+1.7),WOOD])}
+        if(b.oriels&&!LO)for(const x of[-15,-1,13]){/* bay windows on corbels, overlooking the outer wall */
+          const z=bb.z1+.7,y0=fh*1.05,y1=fh*2.6;B.s.push([Bx(3,y1-y0,1.4,x,(y0+y1)/2,z),SAND],[new THREE.ConeGeometry(1.7,2.2,4).rotateY(Math.PI/4).rotateX(Math.PI).translate(x,y0-1.1,z),SAND],
+            [Cone(2.2,3.2,x,y1,z,4,Math.PI/4),slate],[Bx(3.3,.3,1.7,x,y1,z),TRIM]);finial(B,x,y1+3.1,z,.8);lancet(B,faceM(x,z,0,1,.7),0,y0+.7,1.2,2.6,R()<.7);
+          for(const sd of[-1,1])lancet(B,faceM(x,z,sd,0,1.5),0,y0+.9,.6,2,R()<.6)}
         if(b.id==='palace'&&!LO)for(let i=0;i<4;i++){const x=bb.x0+6+i*(2*hx-12)/3,z=bb.z0+1.6;B.s.push([Bx(1.8,2,1.6,x,b.h+1,z),SAND],[gable(x-.9,x+.9,z-.8,z+.8,b.h+2,1.2,false,.15),slate]);lancet(B,faceM(x,z,0,-1,.8),0,b.h+.3,.8,1.4,R()<.6)}
         if(b.apse){const r=hz*.9,s=LO?6:8,ex=bb.x1;B.s.push([new THREE.CylinderGeometry(r,r,b.h,s,1,true,0,Math.PI).translate(ex,b.h/2,cz),SAND],
             [new THREE.ConeGeometry(r+.5,b.roof*.85,s,1,true,0,Math.PI).translate(ex,b.h+b.roof*.425,cz),slate],[Bx(.8,.6,2*r+.6,ex,b.h,cz),TRIM]);
           for(let i=0;i<3;i++){const a=(i+.5)/3*Math.PI-Math.PI/2,nx=Math.cos(a),nz=Math.sin(a);lancet(B,faceM(ex,cz,nx,nz,r*.92),0,3.2,1.3,6.4,R()<.8)}}
-        if(b.fleche){B.s.push([Cy(.9,.9,2.2,cx-2,b.h+b.roof-1.4,cz,8),SAND],[Cone(1.1,9,cx-2,b.h+b.roof+.8,cz,8),slate],[new THREE.SphereGeometry(.22,6,4).translate(cx-2,b.h+b.roof+10,cz),GOLD])}
+        if(b.fleche){const fx=cx-2,y=b.h+b.roof;B.s.push([Cy(1,1,3.2,fx,y-1.4,cz,8),SAND],[Cy(1.25,1.25,.3,fx,y+1.8,cz,8),TRIM],[Cone(1.15,16,fx,y+2,cz,8),slate]);goldBand(B,fx,y+5,cz,.86,8);finial(B,fx,y+17.6,cz,1,true);
+          for(let i=0;i<8;i++){const a=i/8*6.2832;pinnacle(B,fx+Math.cos(a)*1.25,y+1.8,cz+Math.sin(a)*1.25,.45)}}
+        if(b.flying&&!LO)for(const [x,z,ph] of FLYING()){/* flying buttresses: free-standing piers, struts leaning onto the walls */
+          const zw=z<cz?bb.z0:bb.z1,sg=z<cz?-1:1;B.s.push([Bx(.95,ph,1.05,x,ph/2,z),SAND],[Bx(1.2,.8,1.3,x,.4,z),BAST]);pinnacle(B,x,ph,z,.9);
+          const y0=ph-1.2,y1=b.h*.9,L=Math.hypot(z-zw,y1-y0),st=new THREE.BoxGeometry(.55,.6,L);st.rotateX(sg*Math.atan2(y1-y0,Math.abs(z-zw)));st.translate(x,(y0+y1)/2,(z+zw)/2);B.s.push([st,SAND])}
         if(b.turrets)for(const [x,z] of [[bb.x0,bb.z0],[bb.x1,bb.z0],[bb.x0,bb.z1],[bb.x1,bb.z1]]){if(b.id==='palace'&&x===bb.x1&&z===bb.z1)continue;
           B.s.push([new THREE.ConeGeometry(1.45,1.6,10).rotateX(Math.PI).translate(x,b.h-5.8,z),SAND],[Cy(1.45,1.45,7.5,x,b.h-5,z,LO?8:12),SAND],[Cy(1.7,1.7,.3,x,b.h+2.4,z,12),TRIM],[Cone(1.8,6,x,b.h+2.5,z,LO?8:12),slate],[new THREE.SphereGeometry(.14,6,4).translate(x,b.h+8.6,z),GOLD])}}
       else{/* square tower: corbelled battlements, corner bartizans and a tall slate spire */
-        B.s.push([Bx(2*hx+.8,.9,2*hz+.8,cx,b.h+.45,cz),TRIM]);for(const k in sides){const [nx,nz,off,half]=sides[k];merlons(B,faceM(cx,cz,nx,nz,off+.4),-half-.4,half+.4,b.h+.9,SAND,.5)}
-        B.s.push([Cone(Math.min(hx,hz)*1.15,b.roof,cx,b.h+.9,cz,4,Math.PI/4),slate],[new THREE.SphereGeometry(.3,6,4).translate(cx,b.h+b.roof+1,cz),GOLD]);
-        if(b.bartizans)for(const [x,z] of [[bb.x0,bb.z0],[bb.x1,bb.z0],[bb.x0,bb.z1],[bb.x1,bb.z1]])B.s.push([new THREE.ConeGeometry(1.25,1.5,10).rotateX(Math.PI).translate(x,b.h-3.2,z),SAND],[Cy(1.25,1.25,4.2,x,b.h-2.5,z,LO?8:12),SAND],[Cone(1.55,5,x,b.h+1.7,z,LO?8:12),slate]);
+        B.s.push([Bx(2*hx+.8,.9,2*hz+.8,cx,b.h+.45,cz),TRIM]);for(const k in sides){const [nx,nz,off,half]=sides[k];merlons(B,faceM(cx,cz,nx,nz,off+.4),-half-.4,half+.4,b.h+.9,SAND,.5);corbels(B,faceM(cx,cz,nx,nz,off),-half,half,b.h)}
+        const sr=Math.min(hx,hz)*1.15;B.s.push([Cone(sr,b.roof,cx,b.h+.9,cz,4,Math.PI/4),slate]);goldBand(B,cx,b.h+.9+b.roof*.42,cz,sr*.58*.82,4);finial(B,cx,b.h+.9+b.roof-.3,cz,1.3,b.id==='keep');
+        if(!LO)for(const k in sides){const [nx,nz]=sides[k],y=b.h+.9+b.roof*.2,o=sr*.71*.78;B.s.push([Bx(1.3,1.6,1.3,cx+nx*o,y+.8,cz+nz*o),SAND],[Cone(1.1,2.4,cx+nx*o,y+1.6,cz+nz*o,4,Math.PI/4),slate]);
+          lancet(B,faceM(cx+nx*o,cz+nz*o,nx,nz,.65),0,y+.25,.6,1.1,R()<.7)}
+        if(b.bartizans)for(const [x,z] of [[bb.x0,bb.z0],[bb.x1,bb.z0],[bb.x0,bb.z1],[bb.x1,bb.z1]])B.s.push([new THREE.ConeGeometry(1.25,1.5,10).rotateX(Math.PI).translate(x,b.h-3.2,z),SAND],[Cy(1.25,1.25,4.2,x,b.h-2.5,z,LO?8:12),SAND],[Cone(1.55,8.5,x,b.h+1.7,z,LO?8:12),slate]);
         if(b.flag)flag(B,cx,b.h+b.roof+.4,cz,1.2)}});
   }else{
     /* many-sided towers: a round or octagonal shaft, windows winding up, battlements and a cone spire */
     const seg=b.kind==='oct'?8:(LO?12:18),r=b.r;
     const sh=b.kind==='oct'?Math.PI/8:0,C2=(r0,h,y,open)=>new THREE.CylinderGeometry(r0,r0,h,seg,1,open).rotateY(sh).translate(b.x,y+h/2,b.z);
     T.push(()=>{B.s.push([C2(r,b.h,0,true),SAND],[C2(r+.3,1,0),BAST]);for(let k=2;k<b.floors;k+=2)B.s.push([Cy(r+.15,r+.15,.25,b.x,k*fh,b.z,seg),TRIM]);
-      B.s.push([new THREE.ConeGeometry(r+.6,1.4,seg,1,true).rotateX(Math.PI).translate(b.x,b.h-.4,b.z),TRIM]);ringMerlons(B,b.x,b.z,r+.2,b.h,SAND);
-      B.s.push([Cy(r*.86,r*.86,2.2,b.x,b.h,b.z,seg),SAND],[Cone(r*1.02,b.roof,b.x,b.h+2.2,b.z,seg,b.kind==='oct'?Math.PI/8:0),slate],[new THREE.SphereGeometry(.26,6,4).translate(b.x,b.h+b.roof+2.4,b.z),GOLD]);
+      B.s.push([new THREE.ConeGeometry(r+.6,1.4,seg,1,true).rotateX(Math.PI).translate(b.x,b.h-.4,b.z),TRIM]);if(!b.slim){ringMerlons(B,b.x,b.z,r+.2,b.h,SAND);ringCorbels(B,b.x,b.z,r,b.h-.5)}
+      B.s.push([Cy(r*.86,r*.86,2.2,b.x,b.h,b.z,seg),SAND],[Cone(r*1.02,b.roof,b.x,b.h+2.2,b.z,seg,b.kind==='oct'?Math.PI/8:0),slate]);goldBand(B,b.x,b.h+2.2+b.roof*.4,b.z,r*.62,seg);finial(B,b.x,b.h+b.roof+1.9,b.z,1.1,b.id==='watch');
       const ap=Math.cos(Math.PI/seg)*r;
       for(let f=0;f<b.floors;f++){for(let i=0;i<(b.kind==='oct'?8:6);i+=2){const a=(i+(f%2))/(b.kind==='oct'?8:6)*6.2832,M=faceM(b.x,b.z,Math.cos(a),Math.sin(a),b.kind==='oct'?ap:r);
-        if(f===0&&Math.abs(Math.sin(a)-1)<.1)continue;lancet(B,M,0,f*fh+fh*.32,.85,Math.min(2.2,fh*.5),R()<.6)}}
-      const M=faceM(b.x,b.z,0,1,b.kind==='oct'?ap:r);doorway(B,M,0,b.door.w,b.door.h);
+        if(f===0&&Math.abs(Math.sin(a)-(b.door.side==='-z'?-1:1))<.1)continue;lancet(B,M,0,f*fh+fh*.32,.85,Math.min(2.2,fh*.5),R()<.6)}}
+      const M=faceM(b.x,b.z,0,b.door.side==='-z'?-1:1,b.kind==='oct'?ap:r);doorway(B,M,0,b.door.w,b.door.h);
       if(b.flag)flag(B,b.x,b.h+b.roof+2.6,b.z,1)})}
   return T}
 

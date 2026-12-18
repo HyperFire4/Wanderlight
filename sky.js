@@ -59,7 +59,14 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(2500,48,24),new THREE.S
      float k=smoothstep(.56-.06*puff,.82,n)*smoothstep(.01,.12,y)*(1.-smoothstep(.32,.7,y));
      vec3 cc=mix(uCloud,vec3(1.,.86,.62),pow(s,3.)*uSunVis*uWarm);
      cc*=mix(1.,.82+.18*puff,1.-uNight);
-     c=mix(c,cc,k*uCA);}
+     /* lit rims towards the sun, warm pink-orange undersides at golden hour and dusk */
+     cc+=vec3(1.,.9,.75)*pow(s,10.)*(1.-k)*.5*uSunVis;
+     cc=mix(cc,vec3(1.,.58,.46),uWarm*(1.-smoothstep(.04,.3,y))*.45*(1.-uNight));
+     c=mix(c,cc,k*uCA);
+     /* sun rays: soft shafts fanning out from the sun when it is low, broken up by the clouds */
+     if(uSunVis>.01&&uLow<.5){vec3 t1=normalize(cross(uSun,vec3(0.,1.,0.))),t2=cross(uSun,t1);vec3 v=d-uSun*dot(d,uSun);float an=atan(dot(v,t2),dot(v,t1));
+       float sh=pow(nz(vec2(an*9.,uTime*.03)),2.)*.7+pow(nz(vec2(an*23.+5.,uTime*.05)),3.)*.5;
+       c+=vec3(1.,.86,.62)*sh*smoothstep(.55,.985,s)*(1.-smoothstep(.9995,1.,s))*uWarm*uSunVis*(1.-k*.6)*.22;}}
    c=mix(c,vec3(1.,.98,.92),smoothstep(.99935,.9997,s)*uSunVis);
    gl_FragColor=vec4(c,1.);}`
 }));

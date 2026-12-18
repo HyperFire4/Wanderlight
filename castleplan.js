@@ -18,31 +18,38 @@ import {DIR} from './island.js';
 import {addBox,addIsle} from './solids.js';
 import {fbm,smooth,vn} from './util.js';
 
-export const CASTLE={x:0,z:0,y:100,yaw:0,ca:1,sa:0,R:84,depth:150,ready:false};
+export const CASTLE={x:0,z:0,y:100,yaw:0,ca:1,sa:0,R:150,depth:215,ready:false};
 
 /* ---------- the bastion ring: an elongated octagon the courtyard sits inside ---------- */
 export const BASTION=[[-46,-12],[-40,-27],[32,-29],[47,-17],[50,0],[47,17],[32,29],[-40,27],[-46,12]];
 export const BASTION_TOWERS=[[-40,-27,5.5],[32,-29,5.5],[32,29,5.5],[-40,27,5.5],[50,0,4.5]];
 export const GATE={x:-46,w:6,h:5.6};          // gate opening in the west wall, centred on z=0
-export const RAMP={x0:-46,x1:-68,y1:-12,w:5}; // the ramp climbs from the landing meadow at x1 up to the gate
+export const RAMP={x0:-46,x1:-84,y1:-24,w:5.5}; // the ramp climbs from the landing meadow at x1 up to the gate
+/* the lowland around the castle hill: a lake fed by one of the streams, and old ruins */
+export const LAKE={x:30,z:-80,r:15,y:-27.2};
+export const RUINS=[{k:'tower',x:104,z:38,r:5.5},{k:'stones',x:-70,z:78,r:11},{k:'arch',x:62,z:80,yaw:.5},{k:'wall',x:-20,z:-96,yaw:.15,len:20}];
 export const WALL={down:-11,top:0,thick:2.6,parapet:1.35,merlon:.75};
 
 /* ---------- buildings ----------
    kind 'hall': a block with a pitched roof; 'tower': square tower; 'oct'/'round': many-sided towers.
    floors: storey height. door: which side faces the courtyard ('-x','+x','-z','+z') and where along it. */
 export const BUILDINGS=[
-  {id:'palace',name:'Palace range',kind:'hall',x0:-24,x1:21.5,z0:9,z1:22,h:16,floors:3,roof:8,door:{side:'-z',at:-1,w:2.6,h:4.2},turrets:true},
-  {id:'south',name:'South range',kind:'hall',x0:-14,x1:20,z0:-23,z1:-11,h:11,floors:2,roof:6,door:{side:'+z',at:3,w:2.4,h:3.8},turrets:true},
-  {id:'chapel',name:'Chapel',kind:'hall',x0:23,x1:37,z0:-8,z1:7,h:13,floors:1,roof:9,door:{side:'-x',at:-.5,w:2.8,h:5},apse:true,fleche:true,buttress:true},
-  {id:'keep',name:'Great tower',kind:'tower',x0:21.5,x1:30.5,z0:10.5,z1:19.5,h:31,floors:6,roof:17,door:{side:'-z',at:0,w:2.2,h:3.6},bartizans:true,flag:true},
-  {id:'watch',name:'Watch tower',kind:'oct',x:-20,z:-16,r:5,h:27,floors:5,roof:14,door:{side:'+z',w:2,h:3.4},flag:true},
-  {id:'bishop',name:'Bishop tower',kind:'tower',x0:-33.5,x1:-26.5,z0:11,z1:18,h:22,floors:4,roof:12,door:{side:'-z',at:0,w:2,h:3.4},bartizans:true},
-  {id:'round',name:'Round tower',kind:'round',x:23.5,z:-17,r:4.2,h:22,floors:4,roof:10,door:{side:'+z',w:1.8,h:3.2}},
+  {id:'palace',name:'Palace range',kind:'hall',x0:-24,x1:21.5,z0:9,z1:22,h:16,floors:3,roof:9,arcade:true,oriels:true,door:{side:'-z',at:-1,w:2.6,h:4.2},turrets:true},
+  {id:'south',name:'South range',kind:'hall',x0:-14,x1:20,z0:-23,z1:-11,h:12,floors:2,roof:7,stepGables:true,door:{side:'+z',at:3,w:2.4,h:3.8},turrets:true},
+  {id:'chapel',name:'Chapel',kind:'hall',x0:23,x1:37,z0:-8,z1:7,h:13,floors:1,roof:10,door:{side:'-x',at:-.5,w:2.8,h:5},apse:true,fleche:true,buttress:true,flying:true},
+  {id:'keep',name:'Great tower',kind:'tower',x0:21.5,x1:30.5,z0:10.5,z1:19.5,h:40,floors:8,roof:23,door:{side:'-z',at:0,w:2.2,h:3.6},bartizans:true,flag:true},
+  {id:'watch',name:'Watch tower',kind:'oct',x:-20,z:-16,r:5,h:35,floors:7,roof:19,door:{side:'+z',w:2,h:3.4},flag:true},
+  {id:'bishop',name:'Bishop tower',kind:'tower',x0:-33.5,x1:-26.5,z0:11,z1:18,h:28,floors:5,roof:16,door:{side:'-z',at:0,w:2,h:3.4},bartizans:true},
+  {id:'round',name:'Round tower',kind:'round',x:23.5,z:-17,r:4.2,h:28,floors:5,roof:14,door:{side:'+z',w:1.8,h:3.2},flag:true},
+  {id:'stair',name:'Stair tower',kind:'round',x:-8,z:6.9,r:2.3,h:30,floors:6,roof:13,door:{side:'-z',w:1.4,h:2.8},slim:true},
 ];
 /* gatehouse: two towers either side of the gate arch */
-export const GATEHOUSE=[{x:-47,z:-6.2,s:5.2,h:11,roof:6},{x:-47,z:6.2,s:5.2,h:11,roof:6}];
+export const GATEHOUSE=[{x:-47,z:-6.2,s:5.2,h:14,roof:10},{x:-47,z:6.2,s:5.2,h:14,roof:10}];
 export const FOUNTAIN={x:-8,z:-1,r:3.2};
 
+/* free-standing piers of the chapel's flying buttresses, and the columns of the palace's courtyard arcade */
+export const FLYING=()=>{const b=BUILDINGS.find(q=>q.id==='chapel'),out=[];const n=Math.floor((b.x1-b.x0)/4);for(let i=0;i<=n;i++){const x=b.x0+i*(b.x1-b.x0)/n;for(const z of[b.z0-3.6,b.z1+3.6]){if(BUILDINGS.some(o=>{const q=bounds(o);return o!==b&&x>q.x0-1.2&&x<q.x1+1.2&&z>q.z0-1.2&&z<q.z1+1.2}))continue;out.push([x,z,b.h*.78])}}return out};
+export const ARCADE=()=>{const b=BUILDINGS.find(q=>q.id==='palace'),out=[];for(let x=b.x0+1.2;x<=b.x1-1;x+=3.6){if(Math.abs(x+8)<3.2)continue;out.push([x,b.z0-3.4])}return out};
 /* inside each building, for the interior update */
 export const ROOMS=BUILDINGS.map(b=>{const bb=bounds(b),t=.8;
   return {id:b.id,name:b.name,inner:{x0:bb.x0+t,x1:bb.x1-t,z0:bb.z0+t,z1:bb.z1-t},levels:Array.from({length:b.floors},(_,i)=>i*b.h/b.floors),ceiling:b.h,door:b.door}});
@@ -61,17 +68,21 @@ export function bastionDist(x,z){let d=1e9,inside=false;const n=BASTION.length;
   return inside?-d:d}
 
 /* island outline in local space: an egg around the bastion with a wooded margin of 24 to 36 m */
-export function rimLocal(th){const c=Math.cos(th),s=Math.sin(th);return Math.hypot(c*74,s*58)*(1+.08*(vn(c*1.6+3,s*1.6+5)-.5)*2)+(c<-.6?8:0)}
+export function rimLocal(th){const c=Math.cos(th),s=Math.sin(th);return Math.hypot(c*142,s*114)*(1+.07*(vn(c*1.6+3,s*1.6+5)-.5)*2+.03*Math.sin(th*5+1))+(c<-.6?10:0)}
 /* hilltop height in local space (relative to the courtyard): flat inside the bastions, a wooded slope outside,
    and the ramp from the landing meadow up to the gate */
 /* the ramp meets the courtyard level where the flat ground under the gate begins (2 m outside the wall line) */
 export const rampY=x=>RAMP.y1*Math.min(1,Math.max(0,(RAMP.x0-2-x)/(RAMP.x0-2-RAMP.x1)));
 export function topLocal(x,z){let d=bastionDist(x,z);if(d<=2)return 0;d-=2;   // flat under the bastion wall too
-  const th=Math.atan2(z,x),rim=rimLocal(th),r=Math.hypot(x,z),u=Math.min(1,r/rim);
-  const m=Math.max(1,rim-Math.hypot(...edgeAt(th)));
-  let h=-5.5-16*smooth(0,1,d/m)-(fbm(x*.05+11,z*.05,3)-.5)*3.2*smooth(0,6,d)-4*Math.pow(u,8);
-  /* the landing meadow at the west end, flatter, and the ramp */
-  if(x<RAMP.x1+4){h=Math.max(h,RAMP.y1-2.5+(x-RAMP.x1)*.12-(fbm(x*.08,z*.08+4,2)-.5)*1.2-2*Math.pow(u,8))}
+  const th=Math.atan2(z,x),u=Math.min(1,Math.hypot(x,z)/rimLocal(th));
+  /* the castle hill falls away over about 35 m to a rolling lowland, rounded off at the island's edge */
+  const hill=-5.5-20*smooth(0,1,d/34)-(fbm(x*.05+11,z*.05,3)-.5)*3*smooth(0,6,d)*(1-smooth(28,44,d));
+  const low=-25.5+(fbm(x*.017+3,z*.017-5,3)-.5)*7+(vn(x*.06,z*.06)-.5)*1.2;
+  let h=hill+(low-hill)*smooth(26,48,d)-6*Math.pow(u,8);
+  /* the landing meadow at the west end, flatter, where the ramp starts */
+  if(x<RAMP.x1+10){const m=RAMP.y1-1.3+(fbm(x*.04,z*.04+4,2)-.5)*1.6-6*Math.pow(u,8);h=h+(m-h)*smooth(RAMP.x1+10,RAMP.x1-2,x)}
+  /* the lake: a bowl with a shallow shore */
+  {const dl=Math.hypot(x-LAKE.x,z-LAKE.z)/LAKE.r;if(dl<1.7){const shore=LAKE.y+.35+(dl-1)*1.2;if(dl<1)h=Math.min(h,LAKE.y-.6-2.6*(1-dl*dl));else h=shore+(h-shore)*smooth(1,1.7,dl)}}
   if(x<RAMP.x0&&x>RAMP.x1-6&&Math.abs(z)<RAMP.w/2+3){const k=smooth(RAMP.w/2+3,RAMP.w/2,Math.abs(z));h=h*(1-k)+rampY(x)*k}
   return h}
 /* where the bastion outline crosses a ray from the centre */
@@ -79,16 +90,16 @@ const _e=[0,0];function edgeAt(th){const c=Math.cos(th),s=Math.sin(th);let lo=0,
 
 /* ---------- placement: a free spot 380-460 m out, preferring a side view from where you start ---------- */
 export function placeCastle(){const want=Math.atan2(DIR.y,DIR.x);let best=null;
-  for(let i=0;i<72;i++){const a=i/72*6.2832;for(const r of[455,480,505]){const x=Math.cos(a)*r,z=Math.sin(a)*r;let clear=1e9;
-      for(const [cx,cz,rr] of ISLES)clear=Math.min(clear,Math.hypot(x-cx,z-cz)-rr*1.1);
+  for(let i=0;i<72;i++){const a=i/72*6.2832;for(const r of[610,640,670]){const x=Math.cos(a)*r,z=Math.sin(a)*r;let clear=1e9;
+      for(const [cx,cz,rr] of ISLES)clear=Math.min(clear,Math.hypot(x-cx,z-cz)-rr*1.1-60);
       for(const p of SKY.isles)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r*1.6);
       for(const p of SKY.pillars)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r);
       for(const p of SKY.rocks)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r-25);
       for(const q of SKY.arches){const ax=q.a.x,az=q.a.z,ex=q.b.x-ax,ez=q.b.z-az,t=Math.max(0,Math.min(1,((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez)));clear=Math.min(clear,Math.hypot(x-ax-ex*t,z-az-ez*t)-40)}
       const off=Math.abs(Math.atan2(Math.sin(a-want),Math.cos(a-want)));
-      const score=Math.min(clear,140)-Math.abs(off-.75)*60-(r-455)*.2;
-      if(clear>95&&(!best||score>best.score))best={x,z,a,score}}}
-  if(!best)best={x:Math.cos(want+.8)*470,z:Math.sin(want+.8)*470,a:want+.8};
+      const score=Math.min(clear,200)-Math.abs(off-.75)*60-(r-610)*.2;
+      if(clear>170&&(!best||score>best.score))best={x,z,a,score}}}
+  if(!best)best={x:Math.cos(want+.8)*640,z:Math.sin(want+.8)*640,a:want+.8};
   CASTLE.x=best.x;CASTLE.z=best.z;
   /* the gate end turns towards Kinara, so from the shore you see the ramp, the gatehouse and the long palace side */
   CASTLE.yaw=best.a+.55;CASTLE.ca=Math.cos(CASTLE.yaw);CASTLE.sa=Math.sin(CASTLE.yaw);
@@ -100,7 +111,8 @@ export const DOORS=[];
 export function addCastleSolids(){const Y=CASTLE.y;
   const R=th=>{const [lx,lz]=[Math.cos(th),Math.sin(th)];const t=Math.atan2(-lx*CASTLE.sa+lz*CASTLE.ca,lx*CASTLE.ca+lz*CASTLE.sa);return rimLocal(t)};
   const top=(x,z)=>{const [lx,lz]=toLocal(x,z);return Y+topLocal(lx,lz)};
-  addIsle(CASTLE.x,CASTLE.z,Y,R,top,CASTLE.depth*.9,CASTLE.R*1.25);
+  const bot=(f,thw)=>{const t=thw-CASTLE.yaw,rim=rimLocal(t);return Y+topLocal(Math.cos(t)*rim*.99,Math.sin(t)*rim*.99)-1.5-CASTLE.depth*Math.pow(Math.max(0,1-f),.65)*.95};
+  addIsle(CASTLE.x,CASTLE.z,Y,R,top,CASTLE.depth,CASTLE.R*1.2,bot);
   const box=(lx,lz,y0,y1,hx,hz,yaw=0,id)=>{const [x,z]=toWorld(lx,lz);return addBox(x,z,Y+y0,Y+y1,hx,hz,CASTLE.yaw+yaw,id)};
   /* bastion parapets (the retaining wall below is part of the hill), with a gap at the gate */
   const n=BASTION.length;for(let i=0;i<n;i++){const [x0,z0]=BASTION[i],[x1,z1]=BASTION[(i+1)%n],L=Math.hypot(x1-x0,z1-z0),yaw=Math.atan2(z1-z0,x1-x0),nx=(z1-z0)/L,nz=-(x1-x0)/L;
@@ -127,4 +139,9 @@ export function addCastleSolids(){const Y=CASTLE.y;
     if(b.apse)box(bb.x1+2.4,cz,0,b.h,2.6,hz*.62)}
   box(FOUNTAIN.x,FOUNTAIN.z,0,.75,FOUNTAIN.r*.75,FOUNTAIN.r*.75);
   for(const s of[-1,1])box(RAMP.x1,s*(RAMP.w/2+.8),RAMP.y1-2,RAMP.y1+5,.65,.65);   // the outer gate's pillars
+  for(const p of FLYING())box(p[0],p[1],0,p[2],.5,.5);
+  for(const c of ARCADE())box(c[0],c[1],0,4.6,.35,.35);
+  for(const r of RUINS){const y=topLocal(r.x,r.z);if(r.k==='tower')box(r.x,r.z,y-2,y+7,r.r*.8,r.r*.8);else if(r.k==='wall')box(r.x,r.z,y-1,y+3.5,r.len/2,.7,r.yaw);
+    else if(r.k==='arch')for(const s of[-1,1])box(r.x+Math.cos(r.yaw)*s*3,r.z+Math.sin(r.yaw)*s*3,y-1,y+6.5,.8,.8);
+    else for(let i=0;i<9;i++){const a=i/9*6.2832;box(r.x+Math.cos(a)*r.r,r.z+Math.sin(a)*r.r,y-1,y+3.6,.6,.45,a)}}
   CASTLE.ready=true}

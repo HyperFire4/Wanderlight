@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import {FOG,FOGD,GLNOISE,TIME,W,camera,scene} from './scene.js';
 import {C,MOBILE,fbm,smooth,vn} from './util.js';
 import {GB,rock,rootClump,ribbon,fallMesh,clouds,CHARC,SLATE,TAN,TAN2,MOSS,EARTH,EARTH2,GRASS,GRASS2,VINE,VINE2} from './skyworld.js';
+import {LAMPS} from './skydecor.js';
 import {CHUNKS,LEAF,foliage,jit,merge,plant,sway} from './helpers.js';
 import {oakGeo,pineGeo,cypressGeo,bushGeo} from './trees.js';
-import {CASTLE,BASTION,BASTION_TOWERS,BUILDINGS,GATE,GATEHOUSE,RAMP,WALL,bastionDist,bounds,placeCastle,addCastleSolids,rimLocal,topLocal,toWorld} from './castleplan.js';
+import {CASTLE,BASTION,BASTION_TOWERS,BUILDINGS,GATE,GATEHOUSE,RAMP,WALL,LAKE,RUINS,bastionDist,bounds,placeCastle,addCastleSolids,rimLocal,topLocal,toWorld} from './castleplan.js';
 
 const LOAD=360,SHOW=300,UNLOAD=470;
 let seed=20261218;
@@ -61,7 +62,7 @@ function proxyParts(){const P=[];const n=BASTION.length;
   for(let i=0;i<n;i++){const [x0,z0]=BASTION[i],[x1,z1]=BASTION[(i+1)%n],L=Math.hypot(x1-x0,z1-z0),yaw=-Math.atan2(z1-z0,x1-x0),nx=(z1-z0)/L,nz=-(x1-x0)/L,o=WALL.thick/2-.35,h=WALL.parapet-WALL.down;
     if(x0===GATE.x&&x1===GATE.x){for(const s of[-1,1])P.push([Bx(WALL.thick,h,12-GATE.w/2,GATE.x+nx*o,WALL.down+h/2,s*(12+GATE.w/2)/2),BAST]);continue}
     P.push([Bx(L+1,h,WALL.thick,(x0+x1)/2+nx*o,WALL.down+h/2,(z0+z1)/2+nz*o,yaw),BAST])}
-  for(const [x,z,r] of BASTION_TOWERS)P.push([Cy(r,r,4.2-WALL.down,x,WALL.down,z,10),BAST]);
+  for(const [x,z,r] of BASTION_TOWERS){P.push([Cy(r,r,4.2-WALL.down,x,WALL.down,z,10),BAST]);if(x===50||x===-40)P.push([Cone(r*.75,x===50?9:12,x,6.1,z,10),slate])}
   for(const g of GATEHOUSE)P.push([Bx(g.s,g.h-WALL.down,g.s,g.x,(g.h+WALL.down)/2,g.z),BAST],[Cone(g.s*.75,g.roof,g.x,g.h,g.z,4,Math.PI/4),slate]);
   P.push([Bx(3.2,11-GATE.h,GATE.w,GATE.x,(11+GATE.h)/2,0),BAST]);
   for(const b of BUILDINGS){const bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,w=bb.x1-bb.x0,d=bb.z1-bb.z0;
@@ -70,7 +71,7 @@ function proxyParts(){const P=[];const n=BASTION.length;
     if(b.id==='chapel')P.push([Bx(w-3,6,d+.08,cx,6.8,cz),band]);
     if(b.kind==='hall'){P.push([Bx(w,b.h,d,cx,b.h/2,cz),SAND],[gable(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,true,.4),slate],[gableEnds(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof),SAND]);
       if(b.apse)P.push([Cy(d*.5,d*.5,b.h,bb.x1,0,cz,8),SAND],[Cone(d*.55,b.roof*.8,bb.x1,b.h,cz,8),slate]);
-      if(b.fleche)P.push([Cone(1.2,9,cx,b.h+b.roof-1,cz,6),slate]);
+      if(b.fleche)P.push([Cone(1.2,16,cx-2,b.h+b.roof+1,cz,6),slate]);
       if(b.turrets)for(const [x,z] of [[bb.x0,bb.z0],[bb.x1,bb.z0],[bb.x0,bb.z1],[bb.x1,bb.z1]])P.push([Cy(1.3,1.3,5,x,b.h-3,z,6),SAND],[Cone(1.6,5,x,b.h+2,z,6),slate])}
     else if(b.kind==='tower'){P.push([Bx(w,b.h,d,cx,b.h/2,cz),SAND],[Bx(w+.8,2.3,d+.8,cx,b.h+1.15,cz),SAND],[Cone(Math.min(w,d)*.575,b.roof,cx,b.h+.9,cz,4,Math.PI/4),slate]);
       if(b.bartizans)for(const [x,z] of [[bb.x0,bb.z0],[bb.x1,bb.z0],[bb.x0,bb.z1],[bb.x1,bb.z1]])P.push([Cone(1.3,4.5,x,b.h,z,6),slate])}
@@ -78,11 +79,13 @@ function proxyParts(){const P=[];const n=BASTION.length;
   return P}
 
 /* ---------- the island: a wooded hilltop with the castle plateau, its rocky underside and hanging roots ---------- */
-function islandGeo(){const b=new GB(),bv=new GB(),A=MOBILE?84:132,Nr=MOBILE?22:36,Y=0,col=new THREE.Color();
+function islandGeo(){const b=new GB(),bv=new GB(),A=MOBILE?96:144,Nr=MOBILE?26:42,Y=0,col=new THREE.Color();
   const topCol=(x,z,h,c)=>{const d=bastionDist(x,z);
     if(d<2){c.copy(PAL.pave).lerp(PAL.pave2,vn(x*.6,z*.6)*.7);if(Math.abs(Math.sin(x*1.7)*Math.sin(z*1.7))>.92)c.multiplyScalar(.9);c.lerp(GRASS,.35*smooth(.55,.75,vn(x*.12+4,z*.12)));return c}
     const onRamp=x<RAMP.x0+1&&x>RAMP.x1-1&&Math.abs(z)<RAMP.w/2+.4;if(onRamp)return c.copy(PAL.pave).lerp(PAL.pave2,vn(x*.8,z*.8));
+    const dl=Math.hypot(x-LAKE.x,z-LAKE.z)/LAKE.r;if(dl<1.35)return dl<1?c.copy(PAL.pave2).lerp(EARTH2,.6):c.copy(PAL.sandL).lerp(EARTH,.35+.3*vn(x*.4,z*.4));
     c.copy(GRASS).lerp(GRASS2,vn(x*.05,z*.05)).lerp(MOSS,smooth(.45,.7,vn(x*.09+2,z*.09))*.55);
+    if(h<-20)c.lerp(GRASS2,.25*smooth(.4,.7,vn(x*.03+9,z*.03)));
     if(x<RAMP.x1+6)c.lerp(GRASS2,.35);if(Math.abs(z)<RAMP.w/2+1.6&&x<RAMP.x0&&x>RAMP.x1-2)c.lerp(EARTH,.45);
     return c.lerp(EARTH,smooth(.6,.95,Math.hypot(x,z)/rimLocal(Math.atan2(z,x)))*.35)};
   const rings=[];
@@ -91,20 +94,23 @@ function islandGeo(){const b=new GB(),bv=new GB(),A=MOBILE?84:132,Nr=MOBILE?22:3
   b.fan(b.v(0,Y,0,topCol(0,0,0,col)),rings[rings.length-1],false);
   /* underside */
   const Nd=MOBILE?10:15,depth=CASTLE.depth,sd=7.7,under=[rings[0]];
+  /* a rounded lip of earth and roots just under the grass, so the edge doesn't read as a flat wall */
+  {const ring=[];for(let a=0;a<A;a++){const th=a/A*6.2832,rim=rimLocal(th),top=topLocal(Math.cos(th)*rim*.99,Math.sin(th)*rim*.99);col.copy(EARTH).lerp(GRASS,.35).multiplyScalar(.9+.2*vn(th*9,1));
+    ring.push(b.v(Math.cos(th)*rim*1.02,top-2.6,Math.sin(th)*rim*1.02,col))}under.push(ring)}
   for(let j=1;j<=Nd;j++){const f=1-j/(Nd+1),ring=[];
     for(let a=0;a<A;a++){const th=a/A*6.2832,rim=rimLocal(th),r=rim*f*(j===1?1.05:1)*(1+.12*(vn(th*4+sd,j*.7)-.5));
       const lump=vn(Math.cos(th)*2.4+sd,j*.9+Math.sin(th)*2.4)*.55+vn(Math.cos(th)*5.5,j*2.1+sd+Math.sin(th)*5.5)*.35,k=j>1?.78+.42*lump:1;
       const top=topLocal(Math.cos(th)*rim*.99,Math.sin(th)*rim*.99),y=top-1.5-depth*Math.pow(1-f,.65)+(j>1?(vn(th*3+sd,j)-.5)*depth*.1:0);
-      col.copy(CHARC).lerp(SLATE,lump).lerp(EARTH2,.15);if(j<=1)col.copy(EARTH).lerp(MOSS,.35);else if(j===2)col.lerp(EARTH,.3).lerp(MOSS,.2);else if(vn(th*7,y*.3+sd)>.72)col.lerp(MOSS,.35);
+      col.copy(CHARC).lerp(SLATE,lump).lerp(EARTH2,.15);if(j<=2){col.lerp(EARTH,j===1?.45:.25);if(vn(th*38+sd,j)>.62)col.lerp(MOSS,.45)}else if(vn(th*7,y*.3+sd)>.72)col.lerp(MOSS,.35);
       col.multiplyScalar(.85+.3*lump);ring.push(b.v(Math.cos(th)*r*k,y,Math.sin(th)*r*k,col))}under.push(ring)}
-  b.rings(under.slice().reverse(),false);b.fan(b.v(0,-20-depth*1.02,0,EARTH2),under[under.length-1],true);
+  b.rings(under.slice().reverse(),false);b.fan(b.v(0,-30-depth*1.02,0,EARTH2),under[under.length-1],true);
   /* boulders, loose rocks, roots and vines */
-  for(let k=0;k<Math.round(46*K);k++){const th=R()*6.2832,f=rr(.15,.92),r=rimLocal(th)*f*.9,y=-20-depth*Math.pow(1-f,.65);rock(b,Math.cos(th)*r,y,Math.sin(th)*r,rr(7,16)*(1-f*.4),1)}
-  for(let k=0;k<Math.round(60*K);k++){const th=R()*6.2832,dr=Math.pow(R(),.7),rad=84*(.2+dr*1.1),yy=-depth*rr(.3,1.3)-dr*30;rock(b,Math.cos(th)*rad,yy,Math.sin(th)*rad,Math.max(.5,7*Math.pow(R(),1.8)+.4),R()<.5?0:1)}
-  for(let k=0;k<Math.round(26*K);k++){const th=R()*6.2832,r=rimLocal(th)*rr(.86,.97),x=Math.cos(th)*r,z=Math.sin(th)*r,h=topLocal(x,z);if(bastionDist(x,z)<8)continue;rock(b,x,h-.4,z,rr(.8,2.4),1)}
-  for(let k=0;k<Math.round(64*K);k++){const th=R()*6.2832,f=rr(.2,.95),r=rimLocal(th)*f,x=Math.cos(th)*r,z=Math.sin(th)*r,y=-20-depth*Math.pow(1-f,.65)+6;
+  for(let k=0;k<Math.round(80*K);k++){const th=R()*6.2832,f=rr(.15,.92),r=rimLocal(th)*f*.9,y=-30-depth*Math.pow(1-f,.65);rock(b,Math.cos(th)*r,y,Math.sin(th)*r,rr(9,22)*(1-f*.4),1)}
+  for(let k=0;k<Math.round(90*K);k++){const th=R()*6.2832,dr=Math.pow(R(),.7),rad=150*(.2+dr*1.1),yy=-depth*rr(.3,1.3)-dr*30;rock(b,Math.cos(th)*rad,yy,Math.sin(th)*rad,Math.max(.5,7*Math.pow(R(),1.8)+.4),R()<.5?0:1)}
+  for(let k=0;k<Math.round(60*K);k++){const th=R()*6.2832,r=rimLocal(th)*rr(.55,.97),x=Math.cos(th)*r,z=Math.sin(th)*r,h=topLocal(x,z);if(bastionDist(x,z)<8)continue;rock(b,x,h-.4,z,rr(.8,2.4),1)}
+  for(let k=0;k<Math.round(110*K);k++){const th=R()*6.2832,f=rr(.2,.95),r=rimLocal(th)*f,x=Math.cos(th)*r,z=Math.sin(th)*r,y=-30-depth*Math.pow(1-f,.65)+6;
     if(R()<.72)rootClump(bv,x,y,z,Math.cos(th),Math.sin(th),rr(6,40));else ribbon(bv,x,y,z,Math.cos(th),Math.sin(th),rr(6,36),rr(.5,1.3),VINE,VINE2)}
-  for(let k=0;k<Math.round(30*K);k++){const th=R()*6.2832,r=rimLocal(th),x=Math.cos(th)*r,z=Math.sin(th)*r;ribbon(bv,x,topLocal(x,z)-.3,z,Math.cos(th),Math.sin(th),rr(8,40),rr(.8,1.6),VINE,VINE2)}
+  for(let k=0;k<Math.round(55*K);k++){const th=R()*6.2832,r=rimLocal(th),x=Math.cos(th)*r,z=Math.sin(th)*r;ribbon(bv,x,topLocal(x,z)-.3,z,Math.cos(th),Math.sin(th),rr(8,40),rr(.8,1.6),VINE,VINE2)}
   return [b.geo(),bv.geo()]}
 
 /* a stream that runs from a culvert under the bastion to the island's edge, where it falls */
@@ -128,53 +134,89 @@ export function buildCastle(){placeCastle();addCastleSolids();const M=mats(),Y=C
   const [ig,vg]=islandGeo();const rockMat=new THREE.MeshLambertMaterial({vertexColors:true}),vineMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   const im=new THREE.Mesh(ig,rockMat);im.castShadow=im.receiveShadow=true;root.add(im);root.add(new THREE.Mesh(vg,vineMat));
   proxy=new THREE.Mesh(merge(proxyParts()),M.stone);proxy.castShadow=proxy.receiveShadow=true;root.add(proxy);CASTLE.root=root;
-  /* the forest on the slopes: mostly green broadleaves and pines, a few turning gold and rust */
-  const tp=[],pp=[],cp=[],bp=[];const n=Math.round(300*K);
-  for(let i=0,t=0;i<n&&t<n*6;t++){const th=R()*6.2832,u=Math.sqrt(R()),rim=rimLocal(th),x=Math.cos(th)*rim*u,z=Math.sin(th)*rim*u,d=bastionDist(x,z);
-    if(d<5||u>.95)continue;if(x<RAMP.x0+2&&x>RAMP.x1-4&&Math.abs(z)<RAMP.w/2+4)continue;if(x<RAMP.x1+2&&R()<.85)continue;if(STREAMS.some(s=>Math.abs(Math.atan2(Math.sin(th-s),Math.cos(th-s)))<.07))continue;
-    const [wx,wz]=toWorld(x,z),p=[wx,Y+topLocal(x,z),wz],k=R();(k<.5?tp:k<.78?pp:k<.88?cp:bp).push(p);i++}
-  for(const [x,z] of [[-38,-18],[-39,18],[-28,-21]]){const [wx,wz]=toWorld(x,z);tp.push([wx,Y,wz])}
+  /* streams: one leaves the bastion and falls off the edge; the other runs down into the lake, and the lake spills over the edge */
+  const thL=Math.atan2(LAKE.z,LAKE.x),dL=Math.hypot(LAKE.x,LAKE.z),stream=[];
+  const edge0=th=>{const c=Math.cos(th),s=Math.sin(th);let r=0;while(bastionDist(c*r,s*r)<0)r+=.5;return r+2.4};
+  const run=(th,r0,r1,n)=>{const c=Math.cos(th),s=Math.sin(th),pts=[];for(let i=0;i<=n;i++){const r=r0+(r1-r0)*i/n,w=Math.sin(i*.7+th*3)*1.6*(i>0&&i<n?1:0);pts.push([c*r-s*w,s*r+c*w])}return pts};
+  stream.push({pts:run(.55,edge0(.55),rimLocal(.55)*.985,40),fall:true,th:.55});
+  stream.push({pts:run(thL,edge0(thL),dL-LAKE.r*.92,26),fall:false,th:thL});
+  stream.push({pts:run(thL,dL+LAKE.r*.92,rimLocal(thL)*.985,14),fall:true,th:thL});
+  const nearStream=(x,z)=>stream.some(st=>st.pts.some(([px,pz])=>Math.hypot(px-x,pz-z)<4.5));
+  /* the forest: clumps of broadleaves and pines on the hill and lowland, clearings for the meadow, lake and ruins */
+  const n=Math.round(480*K),CH=3,cell=(x,z)=>Math.min(CH-1,Math.max(0,Math.floor((x+155)/310*CH)))*CH+Math.min(CH-1,Math.max(0,Math.floor((z+128)/256*CH)));
+  const P=[...Array(CH*CH)].map(()=>[[],[],[],[]]);
+  for(let i=0,t=0;i<n&&t<n*8;t++){const th=R()*6.2832,u=Math.sqrt(R()),rim=rimLocal(th),x=Math.cos(th)*rim*u,z=Math.sin(th)*rim*u,d=bastionDist(x,z);
+    if(d<5||u>.95)continue;if(x<RAMP.x0+2&&x>RAMP.x1-4&&Math.abs(z)<RAMP.w/2+4)continue;if(x<RAMP.x1+6&&R()<.9)continue;
+    if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*1.45)continue;if(RUINS.some(r=>Math.hypot(x-r.x,z-r.z)<(r.r||5)+7))continue;if(nearStream(x,z))continue;
+    if(fbm(x*.025,z*.025+7,3)<.44&&R()>.22)continue;
+    const [wx,wz]=toWorld(x,z),p=[wx,Y+topLocal(x,z),wz],k=R();P[cell(x,z)][k<.5?0:k<.78?1:k<.88?2:3].push(p);i++}
+  for(const [x,z] of [[-38,-18],[-39,18],[-28,-21]]){const [wx,wz]=toWorld(x,z);P[cell(x,z)][0].push([wx,Y,wz])}
   const leaf=a=>({mat:sway(new THREE.MeshLambertMaterial({vertexColors:true}),a,'leaf')});
   const autumn=()=>{const k=R();return k<.72?jit('#ffffff',.18):k<.86?jit('#e9c26a',.2):jit('#d98a52',.2)};
-  /* near trees are the full models; from far away (and on the way in) a light stand-in with the same spots,
-     sizes and colours takes their place, so the forest costs little until you arrive */
-  const groups=[[tp,()=>rr(1.2,1.75),autumn],[pp,()=>rr(1.2,1.9),()=>jit('#ffffff',.12)],[cp,()=>rr(1.1,1.7),()=>jit('#ffffff',.12)],[bp,()=>rr(1.2,2.4),()=>jit('#ffffff',.12)]];
-  const S=groups.map(([pts,sc,co])=>pts.map(()=>[sc(),co(),R()*6.2832]));let gi=0;const from=CHUNKS.length;
-  /* plant asks for the scale, then the turn, then the colour of each tree */
-  const use=g=>{let i=0;const a=S[g];return {scale:()=>a[i][0],yaw:()=>a[i][2],color:()=>a[i++][1]}};
-  plant([{geo:oakGeo(4),...foliage(LEAF,.2)}],tp,{...use(0),maxDist:1e9,sink:.4,tilt:.05});
-  plant([{geo:pineGeo(true),...leaf(.18)}],pp,{...use(1),maxDist:1e9,sink:.4,tilt:.05});
-  plant([{geo:cypressGeo(5),...leaf(.15)}],cp,{...use(2),maxDist:1e9,sink:.3,tilt:.05});
-  plant([{geo:bushGeo(2,false),...foliage(LEAF,.15)}],bp,{...use(3),maxDist:1e9,sink:.3,tilt:.05});
-  NEAR.length=0;for(const c of CHUNKS.slice(from)){NEAR.push(c.m);c.m.visible=false}
+  /* near trees are the full models; from further away a light stand-in with the same spot, size and colour
+     takes over, patch by patch, so the forest costs little until you are among it */
+  const kinds=[{geo:oakGeo(4),...foliage(LEAF,.2)},{geo:pineGeo(true),...leaf(.18)},{geo:cypressGeo(5),...leaf(.15)},{geo:bushGeo(2,false),...foliage(LEAF,.15)}];
+  const sc=[()=>rr(1.2,1.75),()=>rr(1.2,1.9),()=>rr(1.1,1.7),()=>rr(1.2,2.4)],co=[autumn,()=>jit('#ffffff',.12),()=>jit('#ffffff',.12),()=>jit('#ffffff',.12)];
   const farGeo=[merge([[Cy(.32,.22,4.6,0,-.4,0,5),'#5b4636'],[new THREE.IcosahedronGeometry(3.1,0).scale(1,.82,1).translate(0,6.4,0),'#63923f']]),
     merge([[Cy(.3,.2,3,0,-.4,0,5),'#4a3a33'],[Cone(3,11.2,0,1.6,0,7),'#3e6e48']]),merge([[Cone(1.15,8.8,0,.2,0,6),'#456f3d']])];
   const farMat=new THREE.MeshLambertMaterial({vertexColors:true}),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),SC=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
-  FAR.length=0;[tp,pp,cp].forEach((pts,g)=>{if(!pts.length)return;const m=new THREE.InstancedMesh(farGeo[g],farMat,pts.length);
-    pts.forEach((p,i)=>{const [s,c,y]=S[g][i];Q.setFromAxisAngle(UP,y);M4.compose(V.set(p[0],p[1]-.4,p[2]),Q,SC.set(s,s,s));m.setMatrixAt(i,M4);m.setColorAt(i,c)});
-    m.castShadow=true;m.receiveShadow=true;scene.add(m);FAR.push(m)});
-  /* waterfalls: streams leave culverts in the bastion, cross the slope and pour off the edge */
+  PATCH.length=0;
+  /* one instanced mesh per stand-in kind for the whole island (3 draw calls); a patch that switches to the full
+     trees hides its stand-ins by shrinking them to nothing */
+  const tot=[0,0,0];P.forEach(g4=>{for(let g=0;g<3;g++)tot[g]+=g4[g].length});
+  const FARM=tot.map((n,g)=>{if(!n)return null;const m=new THREE.InstancedMesh(farGeo[g],farMat,n);m.castShadow=true;m.receiveShadow=true;scene.add(m);m.userData.k=0;return m});
+  P.forEach((g4,ci)=>{const all=g4.flat();if(!all.length)return;const patch={x:all.reduce((a,p)=>a+p[0],0)/all.length,z:all.reduce((a,p)=>a+p[2],0)/all.length,near:[],far:[],on:false};
+    g4.forEach((pts,g)=>{if(!pts.length)return;const S=pts.map(()=>[sc[g](),co[g](),R()*6.2832]);let i=0;const from=CHUNKS.length;
+      /* plant asks for the scale, then the turn, then the colour of each tree */
+      plant([kinds[g]],pts,{scale:()=>S[i][0],yaw:()=>S[i][2],color:()=>S[i++][1],maxDist:1e9,sink:g===2||g===3?.3:.4,tilt:.05});
+      for(const c of CHUNKS.slice(from)){c.m.visible=false;patch.near.push(c.m)}
+      if(g<3){const m=FARM[g],i0=m.userData.k;pts.forEach((p,k)=>{Q.setFromAxisAngle(UP,S[k][2]);M4.compose(V.set(p[0],p[1]-.4,p[2]),Q,SC.set(S[k][0],S[k][0],S[k][0]));m.setMatrixAt(i0+k,M4);m.setColorAt(i0+k,S[k][1])});
+        m.userData.k+=pts.length;const saved=new Float32Array(m.instanceMatrix.array.subarray(i0*16,(i0+pts.length)*16));patch.far.push({m,i0,n:pts.length,saved})}});
+    PATCH.push(patch)});
+  /* the lake, its streams and waterfalls */
+  const lake=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r*1.04,MOBILE?28:48).rotateX(-Math.PI/2).translate(LAKE.x,LAKE.y,LAKE.z),lakeMat());lake.renderOrder=1;root.add(lake);
   const falls=[],paths=[],cl=[];
-  for(const th of STREAMS){const c=Math.cos(th),s=Math.sin(th);let r0=0;while(bastionDist(c*r0,s*r0)<0)r0+=.5;const rim=rimLocal(th)*.985,path=[];
-    for(let i=0;i<=24;i++){const r=r0+2.4+(rim-r0-2.4)*i/24,wig=Math.sin(i*.7+th*3)*1.4*(i>0&&i<24?1:0),x=c*r-s*wig,z=s*r+c*wig,[wx,wz]=toWorld(x,z);path.push([wx-CASTLE.x,Y+topLocal(x,z)+.18,wz-CASTLE.z])}
-    paths.push(path);const [ex,,ez]=path[path.length-1],[fx,fz]=[ex+CASTLE.x,ez+CASTLE.z],[ox,oz]=toWorld(c,s),nx=ox-CASTLE.x,nz=oz-CASTLE.z;
-    falls.push({x:fx,y:path[path.length-1][1]-.2,z:fz,nx,nz,L:rr(170,230),w:3.4});cl.push([fx+nx*16,Y-90,fz+nz*16,rr(60,90)],[fx+nx*12,Y-150,fz+nz*12,rr(80,110)])}
+  for(const st of stream){const path=st.pts.map(([x,z])=>{const [wx,wz]=toWorld(x,z);return [wx-CASTLE.x,Y+Math.max(topLocal(x,z),Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*1.1?LAKE.y:-99)+.18,wz-CASTLE.z]});paths.push(path);
+    if(!st.fall)continue;const [ex,ey,ez]=path[path.length-1],fx=ex+CASTLE.x,fz=ez+CASTLE.z,[ox,oz]=toWorld(Math.cos(st.th),Math.sin(st.th)),nx=ox-CASTLE.x,nz=oz-CASTLE.z;
+    falls.push({x:fx,y:ey-.2,z:fz,nx,nz,L:rr(150,200),w:3.8});cl.push([fx+nx*16,ey-80,fz+nz*16,rr(60,90)],[fx+nx*12,ey-140,fz+nz*12,rr(80,110)]);FALLS_AT.push([fx+nx*8,ey-30,fz+nz*8])}
   fallMesh(falls);const sm=streamMesh(paths);sm.position.set(CASTLE.x,0,CASTLE.z);sm.renderOrder=2;scene.add(sm);
-  for(let k=0;k<5;k++)cl.push([CASTLE.x+rr(-90,90),Y-rr(60,120),CASTLE.z+rr(-90,90),rr(90,140)]);
-  clouds(cl)}
-/* the two streams leave at these angles (local, radians) */
-const STREAMS=[.55,-1.85],NEAR=[],FAR=[];const TREES=330;let nearOn=false;
+  for(let k=0;k<7;k++)cl.push([CASTLE.x+rr(-150,150),Y-rr(70,150),CASTLE.z+rr(-150,150),rr(100,160)]);
+  clouds(cl);
+  /* old ruins in the lowland */
+  const rm=new THREE.Mesh(merge(ruinParts()),rockMat);rm.castShadow=rm.receiveShadow=true;root.add(rm)}
+const NEAR_TREES=190,PATCH=[];export const FALLS_AT=[];
+
+/* still water with a soft sky sheen and slow ripples */
+function lakeMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:TIME,uDen:FOGD,uFog:{value:FOG},uNight:W.night,uSky:W.skyRef},
+  vertexShader:`varying vec3 vWP;void main(){vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform float uTime,uDen,uNight;uniform vec3 uFog,uSky;varying vec3 vWP;${GLNOISE}
+    void main(){vec3 V=normalize(cameraPosition-vWP);float fr=pow(1.-max(V.y,0.),3.);float r=nz(vWP.xz*.5+uTime*.2)*nz(vWP.xz*.9-uTime*.15);
+     vec3 c=mix(vec3(.13,.32,.36),uSky*1.05,.35+.55*fr)+vec3(.5,.6,.6)*pow(r,3.)*.6;c*=mix(1.,.3,uNight);float d=length(cameraPosition-vWP),f=1.-exp(-pow(uDen*d,2.));
+     gl_FragColor=vec4(mix(c,uFog,f),.88);}`})}
+
+/* a ruined round tower, a circle of standing stones, a lone broken arch and a length of old wall */
+function ruinParts(){const P=[],OLD=sandstone(C('#a89a83'),C('#7a7060'),.7);
+  for(const r of RUINS){const y=topLocal(r.x,r.z);
+    if(r.k==='tower'){const n=MOBILE?10:16;for(let i=0;i<n;i++){const a=i/n*6.2832,h=4+6*Math.abs(Math.sin(i*1.9))*(i%5===0?.3:1);P.push([Bx(2.2,h,1.2,r.x+Math.cos(a)*r.r,y-1+h/2,r.z+Math.sin(a)*r.r,-a+Math.PI/2),OLD])}
+      for(let i=0;i<7;i++)P.push([Bx(rr(.8,1.6),rr(.5,1),rr(.8,1.4),r.x+rr(-r.r,r.r)*1.4,y+.2,r.z+rr(-r.r,r.r)*1.4,R()*3),OLD])}
+    else if(r.k==='stones'){for(let i=0;i<9;i++){const a=i/9*6.2832,h=rr(2.6,4);if(i===4){P.push([Bx(1.1,.9,3,r.x+Math.cos(a)*r.r,y+.3,r.z+Math.sin(a)*r.r,a),OLD]);continue}
+        P.push([Bx(1.3,h,.9,r.x+Math.cos(a)*r.r,y-.4+h/2,r.z+Math.sin(a)*r.r,-a+Math.PI/2),OLD])}
+      for(let i=0;i<3;i+=2){const a=(i+.5)/9*6.2832;P.push([Bx(1.2,.7,4.2,r.x+Math.cos(a)*r.r,y+3.8,r.z+Math.sin(a)*r.r,-a),OLD])}}
+    else if(r.k==='arch'){const c=Math.cos(r.yaw),s=Math.sin(r.yaw);for(const k of[-1,1])P.push([Bx(1.5,7,1.5,r.x+c*k*3,y+2.5,r.z+s*k*3,-r.yaw),OLD]);
+      const half=new THREE.BoxGeometry(3.6,1,1.5);for(const k of[-1,1]){const g=half.clone().rotateZ(-k*.55).translate(k*1.4,y+6.6,0).rotateY(-r.yaw).translate(r.x,0,r.z);if(k<0)P.push([g,OLD])}}
+    else{const c=Math.cos(r.yaw),s=Math.sin(r.yaw);for(let i=0;i<6;i++){const u=(i-2.5)*r.len/6,h=1.2+2.2*Math.abs(Math.sin(i*2.3));P.push([Bx(r.len/6+.1,h,1.3,r.x+c*u,y-.5+h/2,r.z+s*u,-r.yaw),OLD])}}}
+  return P}
 
 /* ---------- streaming the full castle in and out ---------- */
 export function castleDist(){if(!CASTLE.root)return 1e9;const p=camera.position;return Math.hypot(p.x-CASTLE.x,(p.y-CASTLE.y)*.8,p.z-CASTLE.z)}
-export function updateCastle(dt){if(!CASTLE.root)return;fno++;
+export function updateCastle(dt){if(LAMPS.mesh)LAMPS.mesh.visible=W.night.value>.08;if(!CASTLE.root)return;fno++;
   /* lit windows follow the night */
   if(MAT.lit)MAT.lit.emissiveIntensity=smooth(.15,.7,W.night.value)*1.7;
   if(detail&&detail.userData.lamps)detail.userData.lamps.visible=W.night.value>.08;
   if(detail&&detail.userData.tick)detail.userData.tick(dt);
   if(builder){builder.step(MOBILE?4:6);if(builder.done){detail=builder.group;builder=null;loading=false;CASTLE.root.add(detail);detail.visible=false}}
-  if(fno%10)return;const d=castleDist();
-  const wantNear=d<(nearOn?TREES+30:TREES);if(wantNear!==nearOn){nearOn=wantNear;for(const m of NEAR)m.visible=nearOn;for(const m of FAR)m.visible=!nearOn}
+  if(fno%10)return;const d=castleDist(),cp=camera.position;
+  for(const p of PATCH){const want=Math.hypot(cp.x-p.x,cp.z-p.z,(cp.y-CASTLE.y)*.6)<(p.on?NEAR_TREES+25:NEAR_TREES);if(want!==p.on){p.on=want;for(const m of p.near)m.visible=want;for(const f of p.far){const a=f.m.instanceMatrix.array;if(want)a.fill(0,f.i0*16,(f.i0+f.n)*16);else a.set(f.saved,f.i0*16);f.m.instanceMatrix.needsUpdate=true}}}
   if(!detail&&!loading&&d<LOAD){loading=true;import('./castledetail.js').then(m=>{builder=m.makeBuilder(mats())}).catch(e=>{console.error(e);loading=false})}
   if(detail){const show=d<(detail.visible?SHOW+40:SHOW);detail.visible=show;proxy.visible=!show}
   if(detail&&d>UNLOAD){CASTLE.root.remove(detail);detail.traverse(o=>{if(o.geometry)o.geometry.dispose()});detail=null;proxy.visible=true}}

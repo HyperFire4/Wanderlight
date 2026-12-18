@@ -31,6 +31,7 @@ import {pushOut,surfaceBelow} from './solids.js';
 import {groundH} from './terrain.js';
 import {WORLD_R} from './island.js';
 import {updateCastle} from './castle.js';
+import {updateAmbience} from './ambience.js';
 import {gear,glideStep,canGlide,openGlider,closeGlider,fallHint,updateGear} from './gear.js';
 
 export function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
@@ -93,6 +94,8 @@ export function frame(){
   camera.rotation.set(0,0,0);camera.rotateY(pl.yaw);camera.rotateX(pl.pitch);if(gear.bank)camera.rotateZ(gear.bank);
   if(ride.on&&ride.roll)camera.rotateZ(ride.roll);
   updateDragon(dt,T);rideCamera();updateWaterFx(dt);
+  /* test hook: a fixed camera for screenshots (window.__cam=[x,y,z, lookX,lookY,lookZ]) */
+  if(window.__cam){const c=window.__cam;camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5])}
   if(!started&&STATE.ready)cinematic(T);
   updateGear(dt,T);updateCastle(dt);
   sky.position.copy(camera.position);if(near)near.userData.U.uCam.value.copy(camera.position);
@@ -117,6 +120,7 @@ export function frame(){
         if(s>SURF&&s>g)b=s;else if(g>-2.2)b=Math.max(g,SURF);
         if(b>-1e9){base[i]=b;x=nx;z=nz;y=b+.4+Math.random()*4.5}else{base[i]=-1e9;y=-9999}}
       a.setXYZ(i,x,y,z)}a.needsUpdate=true}
+  if(ac&&started&&fno%15===7)updateAmbience(T);
   if(ac&&started&&fno%15===0){const h=H(pl.x,pl.z);oceanG.gain.setTargetAtTime(clamp(1-(h-1)/26,.12,1)*.55,ac.currentTime,.5);
     windG.gain.setTargetAtTime(.06+clamp(h/40,0,1)*.2+(gear.glide?clamp(gear.v/40,0,.45):0),ac.currentTime,.3)}
   if(STATE.ready){if(composer&&QUAL[qi].post)composer.render();else renderer.render(scene,camera);if(started)drawMinimap()}

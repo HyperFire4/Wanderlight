@@ -258,7 +258,12 @@ function roar(){if(!ac||!soundOn)return;try{const t=ac.currentTime+.6,o=ac.creat
   o.connect(f);o2.connect(f);f.connect(g);g.connect(master);o.start(t);o2.start(t);o.stop(t+1.6);o2.stop(t+1.6)}catch(e){}}
 
 const body={x:0,y:0,z:0,vy:0};
-function collide(rad){body.x=D.x;body.y=D.y;body.z=D.z;body.vy=D.vy;if(pushOut(body,rad)){D.x=body.x;D.y=body.y;D.z=body.z;if(body.vy!==D.vy)D.vy=body.vy;return true}return false}
+function collide(rad){body.x=D.x;body.y=D.y;body.z=D.z;body.vy=D.vy;let hit=false;if(pushOut(body,rad)){D.x=body.x;D.y=body.y;D.z=body.z;if(body.vy!==D.vy)D.vy=body.vy;hit=true}
+  /* her head and wingtips reach well beyond her body: keep them out of rock too, moving her by however far they were pushed */
+  if(D.mode==='fly'||D.mode==='arrive'||D.mode==='leave'){const cy=Math.cos(D.yaw),sy=Math.sin(D.yaw),cp=Math.cos(D.pitch),fx=-sy*cp,fz=-cy*cp,fy=Math.sin(D.pitch);
+    for(const [ox,oy,oz,r] of [[fx*7,fy*7+.6,fz*7,2.2],[cy*7.5,.4,-sy*7.5,1.8],[-cy*7.5,.4,sy*7.5,1.8],[-fx*6,-fy*6,-fz*6,1.8]]){
+      body.x=D.x+ox;body.y=D.y+oy;body.z=D.z+oz;body.vy=D.vy;if(pushOut(body,r)){D.x=body.x-ox;D.y=body.y-oy;D.z=body.z-oz;if(body.vy!==D.vy)D.vy=body.vy;hit=true}}}
+  return hit}
 function keepInside(){const r=Math.hypot(D.x,D.z);if(r>WORLD_R){D.x*=WORLD_R/r;D.z*=WORLD_R/r;if(ride.on){const want=Math.atan2(D.x,D.z);pl.yaw+=wrap(want-pl.yaw)*.05}}}
 
 /* animation targets per mode */
@@ -345,9 +350,13 @@ export function updateDragon(dt,T){
   eyeMat.color.setHSL(.53,.9,.72+.08*Math.sin(T*2))}
 
 /* camera for riding: first person between the shoulders, or a chase camera that orbits with the look direction */
+const cam={x:0,y:0,z:0,vy:0};let camK=1;
 export function rideCamera(){if(!ride.on)return;
   if(ride.view===1){const cp=Math.cos(pl.pitch),dist=26;v1.set(Math.sin(pl.yaw)*cp,-Math.sin(pl.pitch),Math.cos(pl.yaw)*cp);
-    const tgt=v2.set(D.x,D.y+3,D.z);camera.position.copy(tgt).addScaledVector(v1,dist);
+    const tgt=v2.set(D.x,D.y+3,D.z);
+    /* pull the camera in when rock, an island or a wall stands between it and Nila, so it never ends up inside one */
+    let k=1;for(let i=1;i<=12;i++){const f=i/12;cam.x=tgt.x+v1.x*dist*f;cam.y=tgt.y+v1.y*dist*f;cam.z=tgt.z+v1.z*dist*f;cam.vy=0;if(pushOut(cam,1.4)){k=Math.max(.18,(i-1)/12);break}}
+    camK+=(k-camK)*(k<camK?.5:.06);camera.position.copy(tgt).addScaledVector(v1,dist*camK);
     const g=floorAt(camera.position.x,camera.position.z,camera.position.y)+1.5;if(camera.position.y<g&&D.mode!=='swim')camera.position.y=g;
     camera.lookAt(tgt)}}
 export function dragonInfo(){return {on:D.mode!=='off',x:D.x,z:D.z,yaw:D.yaw}}
