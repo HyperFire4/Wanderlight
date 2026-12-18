@@ -6,6 +6,7 @@ import {scene} from './scene.js';
 import {ISLES,isleH,terrainMesh} from './terrain.js';
 import {Hproc} from './terrainfn.js';
 import {buildSkyworld} from './skyworld.js';
+import {buildCastle} from './castle.js';
 import {C,DETAIL,MOBILE,fbm,rnd,status} from './util.js';
 import {DIR,H,slope} from './island.js';
 import {makeWater} from './water.js';
@@ -26,6 +27,7 @@ export const steps=[
    scene.add(terrainMesh(3000,MOBILE?150:230,(x,z)=>Math.abs(x)<446&&Math.abs(z)<446?H(x,z)-4:Hproc(x,z)-(inIsle(x,z)?3:0),0,0));
    for(const[cx,cz,r,ht]of ISLES)scene.add(terrainMesh(r*2.4,MOBILE?40:64,(x,z)=>Math.max(isleH(x,z,cx,cz,r,ht),Hproc(x,z)),cx,cz,false,'isle'))}],
  ['Raising the sky stacks and floating islands',buildSkyworld],
+ ['Lifting the castle island',buildCastle],
  ['Planting the forest',()=>{
    /* about a third of the pine spots now grow gulmohar, jacaranda or banyan instead */
    const keep0=(a)=>a.filter((_,i)=>i%3!==2),swap=[...P.pine,...P.pineT].filter((_,i)=>i%3===2),G={pine:keep0(P.pine),pineT:keep0(P.pineT),gul:swap.filter((_,i)=>i%3===0),jac:swap.filter((_,i)=>i%3===1),ban:swap.filter((_,i)=>i%3===2)};

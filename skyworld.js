@@ -16,7 +16,7 @@ export const SKY={pillars:[],isles:[],arches:[],rocks:[]};
 const K=MOBILE?.6:1;
 
 /* ---------- a small indexed-geometry builder ---------- */
-class GB{constructor(){this.p=[];this.c=[];this.i=[]}
+export class GB{constructor(){this.p=[];this.c=[];this.i=[]}
   v(x,y,z,c){this.p.push(x,y,z);this.c.push(c.r,c.g,c.b);return this.p.length/3-1}
   quad(a,b,c,d,up){if(up)this.i.push(a,b,c,b,d,c);else this.i.push(a,c,b,b,c,d)}
   rings(rs,up){for(let k=0;k<rs.length-1;k++){const lo=rs[k],hi=rs[k+1],n=lo.length;for(let a=0;a<n;a++){const b=(a+1)%n;this.quad(lo[a],lo[b],hi[a],hi[b],up)}}}
@@ -24,8 +24,8 @@ class GB{constructor(){this.p=[];this.c=[];this.i=[]}
   geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.setIndex(this.i);g.computeVertexNormals();return g}}
 
-const CHARC=C('#3b3834'),SLATE=C('#504b45'),TAN=C('#b38d5c'),TAN2=C('#8a6a44');
-const LIME=C('#a39885'),GREY=C('#77736a'),DARK=C('#4d4943'),MOSS=C('#5c8a42'),MOSS2=C('#7fa34e'),WET=C('#4b5249'),EARTH=C('#7d6650'),EARTH2=C('#5e5246'),GRASS=C('#6f9a46'),GRASS2=C('#8cb257'),VINE=C('#3f6e35'),VINE2=C('#6a9a45'),ROOT=C('#5b4634');
+export const CHARC=C('#3b3834'),SLATE=C('#504b45'),TAN=C('#b38d5c'),TAN2=C('#8a6a44');
+export const LIME=C('#a39885'),GREY=C('#77736a'),DARK=C('#4d4943'),MOSS=C('#5c8a42'),MOSS2=C('#7fa34e'),WET=C('#4b5249'),EARTH=C('#7d6650'),EARTH2=C('#5e5246'),GRASS=C('#6f9a46'),GRASS2=C('#8cb257'),VINE=C('#3f6e35'),VINE2=C('#6a9a45'),ROOT=C('#5b4634');
 const col=new THREE.Color(),c2=new THREE.Color();
 function rockCol(th,y,t,sd,out){out.copy(LIME).lerp(GREY,vn(th*3+sd,y*.02));
   if(vn(th*7.3+sd,y*.004)>.6)out.lerp(DARK,.45);
@@ -34,19 +34,19 @@ function rockCol(th,y,t,sd,out){out.copy(LIME).lerp(GREY,vn(th*3+sd,y*.02));
   out.multiplyScalar(.92+.16*vn(th*11+sd,y*.3));return out}
 
 /* hanging vines or roots: ribbons that start at (x,y,z) and hang down, facing outward along (nx,nz) */
-function ribbon(b,x,y,z,nx,nz,L,w,c0,c1,segs=5){const tx=-nz,tz=nx,ph=R()*6;const ring=[];
+export function ribbon(b,x,y,z,nx,nz,L,w,c0,c1,segs=5){const tx=-nz,tz=nx,ph=R()*6;const ring=[];
   for(let s=0;s<=segs;s++){const t=s/segs,yy=y-L*t,sw=Math.sin(t*4+ph)*.6*t,ww=w*(1-t*.55),o=.25+t*.6;
     c2.copy(c0).lerp(c1,t);ring.push([b.v(x+nx*o+tx*(sw-ww/2),yy,z+nz*o+tz*(sw-ww/2),c2),b.v(x+nx*o+tx*(sw+ww/2),yy,z+nz*o+tz*(sw+ww/2),c2)])}
   for(let s=0;s<segs;s++)b.i.push(ring[s][0],ring[s+1][0],ring[s][1],ring[s][1],ring[s+1][0],ring[s+1][1])}
 
 /* a faceted boulder */
-function rock(b,x,y,z,r,detail){const g=new THREE.IcosahedronGeometry(1,detail),P=g.attributes.position,sd=R()*50,sx=rr(.8,1.25),sy=rr(.6,1),sz=rr(.8,1.25);const vs=[];
+export function rock(b,x,y,z,r,detail){const g=new THREE.IcosahedronGeometry(1,detail),P=g.attributes.position,sd=R()*50,sx=rr(.8,1.25),sy=rr(.6,1),sz=rr(.8,1.25);const vs=[];
   for(let i=0;i<P.count;i++){const px=P.getX(i),py=P.getY(i),pz=P.getZ(i),n=.78+.4*vn(px*1.7+sd,pz*1.7+py*1.3);
     const c=col.copy(CHARC).lerp(SLATE,vn(px*2+sd,py*2)).multiplyScalar(.85+.3*n);if(py>.5&&vn(px*3,pz*3+sd)>.55)c.lerp(MOSS,.5);
     vs.push(b.v(x+px*r*n*sx,y+py*r*n*sy,z+pz*r*n*sz,c))}
   for(let i=0;i<vs.length;i+=3)b.i.push(vs[i],vs[i+1],vs[i+2])}
 /* a root bundle: one thick root (two crossed ribbons for volume) splitting into thinner strands */
-function rootClump(b,x,y,z,nx,nz,L){const tx=-nz,tz=nx;ribbon(b,x,y,z,nx,nz,L,rr(.8,1.3),TAN,TAN2,6);ribbon(b,x+tx*.01,y,z+tz*.01,tx,tz,L*.95,rr(.7,1.1),TAN,TAN2,6);
+export function rootClump(b,x,y,z,nx,nz,L){const tx=-nz,tz=nx;ribbon(b,x,y,z,nx,nz,L,rr(.8,1.3),TAN,TAN2,6);ribbon(b,x+tx*.01,y,z+tz*.01,tx,tz,L*.95,rr(.7,1.1),TAN,TAN2,6);
   const n=2+(R()*3|0);for(let k=0;k<n;k++){const a=R()*6.28,yy=y-L*rr(.35,.7),ox=Math.cos(a)*.3,oz=Math.sin(a)*.3;ribbon(b,x+ox,yy,z+oz,Math.cos(a),Math.sin(a),L*rr(.35,.6),rr(.18,.35),TAN2,ROOT,4)}}
 /* ---------- sea stacks: tall, squarish limestone columns with flat green tops ---------- */
 function pillar(b,bv,x,z,y0,y1,Rb,lo){const sd=R()*100,A=lo?12:(MOBILE?16:24),hgt=y1-y0,V=Math.max(5,Math.min(lo?8:30,Math.round(hgt/8)));
@@ -133,8 +133,8 @@ function arch(b,cx,cz,ang,span,ht,thick,o={}){const sd=R()*100,S=MOBILE?34:56,A=
   SKY.arches.push({a:P(0),b:P(1)});return pts}
 
 /* ---------- waterfalls ---------- */
-function fallMesh(){if(!FALLS.length)return;const pos=[],uv=[],sd=[],idx=[];
-  for(const f of FALLS){const segs=16,tx=-f.nz,tz=f.nx,s=Math.random(),b0=pos.length/3;
+export function fallMesh(list=FALLS){if(!list.length)return;const pos=[],uv=[],sd=[],idx=[];
+  for(const f of list){const segs=16,tx=-f.nz,tz=f.nx,s=Math.random(),b0=pos.length/3;
     for(let i=0;i<=segs;i++){const t=i/segs,out=3+Math.sqrt(t)*10,w=f.w*(1+t*2.2),y=f.y-f.L*t*t*.25-f.L*t*.75;
       for(const e of[-.5,.5]){pos.push(f.x+f.nx*out+tx*e*w,y,f.z+f.nz*out+tz*e*w);uv.push(e+.5,t);sd.push(s)}}
     for(let i=0;i<segs;i++){const a=b0+i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}}
@@ -151,7 +151,7 @@ function fallMesh(){if(!FALLS.length)return;const pos=[],uv=[],sd=[],idx=[];
   m.frustumCulled=false;m.renderOrder=2;scene.add(m)}
 
 /* ---------- mist and clouds: soft billboards ---------- */
-function clouds(list){const n=list.length;if(!n)return;const g=new THREE.InstancedBufferGeometry();const q=new THREE.PlaneGeometry(1,1);
+export function clouds(list){const n=list.length;if(!n)return;const g=new THREE.InstancedBufferGeometry();const q=new THREE.PlaneGeometry(1,1);
   g.index=q.index;g.setAttribute('position',q.attributes.position);g.setAttribute('uv',q.attributes.uv);
   const off=new Float32Array(n*4),sd=new Float32Array(n);list.forEach((c,i)=>{off.set(c,i*4);sd[i]=Math.random()});
   g.setAttribute('aOff',new THREE.InstancedBufferAttribute(off,4));g.setAttribute('aSeed',new THREE.InstancedBufferAttribute(sd,1));g.instanceCount=n;

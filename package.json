@@ -1,6 +1,6 @@
 {
   "name": "wanderlight",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "A first-person 3D exploration game in the browser",
   "scripts": {
     "dev": "vite",

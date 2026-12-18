@@ -25,7 +25,14 @@ function bakeOuter(){outer=document.createElement('canvas');outer.width=outer.he
   for(const a of SKY.arches){v.strokeStyle='rgba(60,52,44,.8)';v.lineWidth=Math.max(3,20*q);v.lineCap='round';v.beginPath();v.moveTo(...P(a.a.x,a.a.z));v.lineTo(...P(a.b.x,a.b.z));v.stroke();v.strokeStyle='#cfc2a6';v.lineWidth=Math.max(1.5,12*q);v.stroke()}
   for(const p of SKY.pillars){const [x,y]=P(p.x,p.z),r=Math.max(1.6,p.r*q);v.fillStyle='rgba(40,34,30,.55)';v.beginPath();v.arc(x+1,y+1.5,r,0,7);v.fill();v.fillStyle='#b9ad92';v.beginPath();v.arc(x,y,r,0,7);v.fill();v.fillStyle='#6f9a46';v.beginPath();v.arc(x,y,r*.6,0,7);v.fill()}
   for(const p of SKY.rocks){const [x,y]=P(p.x,p.z);v.fillStyle='rgba(120,150,90,.55)';v.beginPath();v.arc(x,y,Math.max(.8,p.r*q),0,7);v.fill()}
-  for(const p of SKY.isles){const [x,y]=P(p.x,p.z),r=Math.max(3,p.r*q);v.fillStyle='rgba(10,20,40,.35)';v.beginPath();v.ellipse(x+3,y+5,r,r*.8,0,0,7);v.fill();v.fillStyle='#7fae4a';v.strokeStyle='#4a3a2c';v.lineWidth=1.5;v.beginPath();v.arc(x,y,r,0,7);v.fill();v.stroke();v.fillStyle='#9ccf5a';v.beginPath();v.arc(x-r*.2,y-r*.2,r*.45,0,7);v.fill()}}
+  for(const p of SKY.isles){const [x,y]=P(p.x,p.z),r=Math.max(3,p.r*q);v.fillStyle='rgba(10,20,40,.35)';v.beginPath();v.ellipse(x+3,y+5,r,r*.8,0,0,7);v.fill();v.fillStyle='#7fae4a';v.strokeStyle='#4a3a2c';v.lineWidth=1.5;v.beginPath();v.arc(x,y,r,0,7);v.fill();v.stroke();v.fillStyle='#9ccf5a';v.beginPath();v.arc(x-r*.2,y-r*.2,r*.45,0,7);v.fill()}
+  /* Highcrest, the castle island: a wooded oval with a small castle mark */
+  const cs=SKY.castle;if(cs){const [x,y]=P(cs.x,cs.z),r=Math.max(5,cs.r*q);v.save();v.translate(x,y);v.rotate(cs.yaw);
+    v.fillStyle='rgba(10,20,40,.35)';v.beginPath();v.ellipse(3,5,r,r*.78,0,0,7);v.fill();v.fillStyle='#6f9e45';v.strokeStyle='#4a3a2c';v.lineWidth=1.5;v.beginPath();v.ellipse(0,0,r,r*.78,0,0,7);v.fill();v.stroke();
+    v.fillStyle='#d9b77e';v.strokeStyle='#5a4630';v.beginPath();v.moveTo(-r*.55,-r*.12);v.lineTo(-r*.47,-r*.32);v.lineTo(r*.4,-r*.34);v.lineTo(r*.6,0);v.lineTo(r*.4,r*.34);v.lineTo(-r*.47,r*.32);v.lineTo(-r*.55,r*.12);v.closePath();v.fill();v.stroke();
+    v.rotate(-cs.yaw);const s=Math.max(4,r*.32);v.fillStyle='#5b6678';v.strokeStyle='#fff7ec';v.lineWidth=1;
+    for(const [dx,h] of [[-s*.7,1],[0,1.5],[s*.7,1]]){v.beginPath();v.moveTo(dx-s*.32,0);v.lineTo(dx,-s*h);v.lineTo(dx+s*.32,0);v.closePath();v.fill();v.stroke()}
+    v.restore()}}
 function bake(){base=document.createElement('canvas');base.width=base.height=RES;const b=base.getContext('2d'),img=b.createImageData(RES,RES),d=img.data,k=2*EXT/RES;
   const hs=new Float32Array(RES*RES);for(let j=0;j<RES;j++)for(let i=0;i<RES;i++)hs[j*RES+i]=H(-EXT+(i+.5)*k,-EXT+(j+.5)*k);
   for(let j=0;j<RES;j++)for(let i=0;i<RES;i++){const h=hs[j*RES+i];let c;

@@ -30,6 +30,7 @@ function toast(t){const el=$('toast');if(!el)return;el.textContent=t;el.classLis
 import {pushOut,surfaceBelow} from './solids.js';
 import {groundH} from './terrain.js';
 import {WORLD_R} from './island.js';
+import {updateCastle} from './castle.js';
 import {gear,glideStep,canGlide,openGlider,closeGlider,fallHint,updateGear} from './gear.js';
 
 export function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
@@ -76,7 +77,10 @@ export function frame(){
       const sp=(run?9:4.2)*dt;pl.vx=pl.vz=0;
       let nx=pl.x+(-sy*mz+cy*mx)*sp,nz=pl.z+(-cy*mz-sy*mx)*sp;if(Math.hypot(nx,nz)>WORLD_R){nx=pl.x;nz=pl.z}
       pl.x=nx;pl.z=nz;pushOut(pl,.45);
-      const hh=H(pl.x,pl.z),onj=onJetty(pl.x,pl.z)&&pl.y>=deck-.4,sf=surfaceBelow(pl.x,pl.z,pl.y-1.1),gy=Math.max((onj?JET.y+.07:hh),sf)+1.7,stand=hh>-1.35||onj||sf>-1e9;
+      const hh=H(pl.x,pl.z),onj=onJetty(pl.x,pl.z)&&pl.y>=deck-.4;let sf=surfaceBelow(pl.x,pl.z,pl.y-1.1);
+      /* on steep island ground a quick stride can rise more than a step: if you were standing, keep climbing onto ground up to 2 m above your feet */
+      if(pl.ground){const hi=surfaceBelow(pl.x,pl.z,pl.y+.3);if(hi>sf)sf=hi}
+      const gy=Math.max((onj?JET.y+.07:hh),sf)+1.7,stand=hh>-1.35||onj||sf>-1e9;
       pl.vy-=12*dt;pl.y+=pl.vy*dt;
       if(stand&&pl.y<=gy){if(gy-pl.y>.3&&pl.vy<=0)pl.y+=(gy-pl.y)*Math.min(1,dt*6);else pl.y=gy;pl.vy=0;pl.ground=true}else if(!stand)pl.ground=false;
       if(len>.1&&pl.ground)pl.bob+=dt*(run?13:9);
@@ -90,7 +94,7 @@ export function frame(){
   if(ride.on&&ride.roll)camera.rotateZ(ride.roll);
   updateDragon(dt,T);rideCamera();updateWaterFx(dt);
   if(!started&&STATE.ready)cinematic(T);
-  updateGear(dt,T);
+  updateGear(dt,T);updateCastle(dt);
   sky.position.copy(camera.position);if(near)near.userData.U.uCam.value.copy(camera.position);
   if(water)water.position.set(Math.round(pl.x/4)*4,0,Math.round(pl.z/4)*4);
   const L=W.light.value;sun.position.set(pl.x+L.x*220,Math.max(L.y,.05)*220+20,pl.z+L.z*220);sun.target.position.set(pl.x,0,pl.z);

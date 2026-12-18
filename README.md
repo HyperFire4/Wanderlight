@@ -12,6 +12,7 @@ A first-person 3D exploration game that runs in the browser. No missions, no sco
 - **Dragon (Nila):** press F, or pick Dragon in Mounts, and she flies to you from anywhere, even mid-glide or while swimming. Look to steer, W faster, S slower, Shift to sprint, Space to climb (or take off when on the ground or water), C to dive or land. She walks on the ground and on the sky islands, and dives into the sea. She uses a chase camera (the riding view will come back later). F again to get off; in the air you can open your glider. Gamepad: LB dragon, D-pad down scooter, 
 - **The open sea:** past about 460 m from Kinara the sea is too rough to swim, scoot or dive; Nila skims over it instead, kicking up spray and ripples. If you end up in it, she comes to fetch you.
 - **The Skyward Reaches:** the world now reaches about 1350 m out. Around Kinara stand sea stacks, three giant stone arches and floating islands with waterfalls. Stack tops and the big floating islands can be landed on; the small rocks and the far horizon are scenery.
+- **Highcrest, the castle island:** a big floating hilltop a few hundred metres off Kinara's coast, crowned by a sandstone castle with slate spires (inspired by Hohenzollern Castle). Fly in on Nila or glide down, land in the meadow at the west end and walk up the ramp through the gatehouse into the courtyard. Two streams run out of the bastions and pour off the edge as waterfalls. At night the walls are floodlit, the windows glow and lanterns light the ramparts. The doors are shut for now: the halls and towers are hollow and waiting for their interiors.
 - **Mini map:** top-left, turns with you. Click it or press N for the whole island.
 
 | Action | Computer | Phone |
@@ -56,14 +57,16 @@ All source files sit at the top level so the repository can be updated with a si
 | Engine | `scene.js`, `post.js`, `quality.js`, `loop.js` |
 | World | `terrainfn.js`, `island.js`, `heightfield.worker.js`, `worldplan.js`, `terrain.js`, `sky.js`, `water.js`, `time.js` |
 | Nature | `helpers.js`, `natureplan.js`, `trees.js`, `meadow.js`, `build.js` |
+| Castle island | `castleplan.js` (layout, rooms for the future interiors, solid walls), `castle.js` (island, forest, waterfalls, far view, streaming), `castledetail.js` (full detail, downloaded only when you come near) |
 | Sea | `materials.js`, `life.js`, `structures.js`, `placement.js` |
 | Player and sound | `player.js`, `audio.js` |
 | Shared | `util.js`, `noise.js` |
 
-The world is generated procedurally at start-up. Terrain heights are computed in background Web Workers, and shaders are compiled before the start button appears, so the page stays responsive while loading.
+The world is generated procedurally at start-up. The castle island streams: from far away you see a light outline of the castle and stand-in trees; within about 360 m the full castle is downloaded and built a few milliseconds per frame, swapped in at 300 m and cleared away again past 470 m. Terrain heights are computed in background Web Workers, and shaders are compiled before the start button appears, so the page stays responsive while loading.
 
 Built with [three.js](https://threejs.org/) and [Vite](https://vite.dev/).
 
 ## Credits
 
 - Dragon model: [Demon_dragon](https://sketchfab.com/endlessvoidmc) by endlessvoidmc, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Recoloured red, gold and black, simplified and compressed for the web (`public/nila.glb`).
+- Castle island: an original design built in code, inspired by the layout of [Hohenzollern Castle](https://sketchfab.com/3d-models/hohenzollern-castle-e846059e2d624910b4913d73899e4e3d) as captured by LZ Creation (CC BY 4.0), which was used as a reference only.
