@@ -62,7 +62,7 @@ hold('bJump','up',()=>send({t:'jump'}));hold('bDive','down');
 $('bTime').onclick=()=>send({t:'preset'});const sheet=(o)=>{$('sheet').classList.toggle('open',o);$('bMounts').classList.toggle('on',o)};
 $('bMounts').onclick=()=>{sheet(!$('sheet').classList.contains('open'));if(navigator.vibrate)navigator.vibrate(10)};
 for(const id of['stick','lookpad'])$(id).addEventListener('pointerdown',()=>sheet(false));
-for(const [id,k] of [['sDragon','dragon'],['sScoot','scooter']])$(id).onclick=()=>{send({t:'ride',k});sheet(false);if(navigator.vibrate)navigator.vibrate(15)};$('bPhoto').onclick=()=>send({t:'photo'});$('bSound').onclick=()=>send({t:'sound'});
+for(const [id,k] of [['sDragon','dragon'],['sScoot','scooter']])$(id).onclick=()=>{send({t:'ride',k});sheet(false);if(navigator.vibrate)navigator.vibrate(15)};$('bPhoto').onclick=()=>send({t:'photo'});$('bMap').onclick=()=>{send({t:'map'});$('bMap').classList.toggle('on');if(navigator.vibrate)navigator.vibrate(10)};$('bSound').onclick=()=>send({t:'sound'});
 $('bStart').onclick=()=>{send({t:'start'});$('startBar').classList.add('hide')};
 
 /* tilt to look (gyroscope) */

@@ -9,6 +9,7 @@ async function getIce(){try{const ctl=new AbortController();const t=setTimeout((
 import QRCode from 'qrcode';
 import {openRelay} from './relay.js';
 import {rideAction} from './mounts.js';
+import {toggleMap} from './minimap.js';
 import {$,clamp} from './util.js';
 import {look,jump,keys,toggleUI,started} from './player.js';
 import {toggleTime} from './time.js';
@@ -43,6 +44,7 @@ function onData(d,via){if(!d||typeof d!=='object')return;
   else if(d.t==='start')startGame();
   else if(d.t==='time')toggleTime();
   else if(d.t==='photo')toggleUI();
+  else if(d.t==='map'){if(started)toggleMap()}
   else if(d.t==='sound')toggleSound();
   else if(d.t==='preset'){const b=$('time');if(b)b.click()}}
 
@@ -88,6 +90,7 @@ export function pollGamepads(dt){
   if(edge(13))rideAction('scooter');
   if(edge(11))rideAction('view');
   if(edge(8))toggleUI();
+  if(edge(12)&&started)toggleMap();
   if(edge(2)){const t=$('time');if(t&&started)t.click()}
   merge();
 }
