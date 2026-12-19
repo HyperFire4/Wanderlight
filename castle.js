@@ -55,11 +55,27 @@ export const Cone=(r,h,x,y,z,seg=8,rot=0)=>{const g=new THREE.ConeGeometry(r,h,s
 export function gable(x0,x1,z0,z1,y,rise,alongX=true,ov=.6){const g=new THREE.BufferGeometry();
   let P;if(alongX){const a=x0-ov,b=x1+ov,c=z0-ov,d=z1+ov,m=(z0+z1)/2;P=[a,y,c, b,y,c, a,y+rise,m, b,y,c, b,y+rise,m, a,y+rise,m,  b,y,d, a,y,d, b,y+rise,m, a,y,d, a,y+rise,m, b,y+rise,m,  a,y,c, a,y+rise,m, a,y,d,  b,y,c, b,y,d, b,y+rise,m]}
   else{const a=z0-ov,b=z1+ov,c=x0-ov,d=x1+ov,m=(x0+x1)/2;P=[c,y,b, c,y,a, m,y+rise,b, c,y,a, m,y+rise,a, m,y+rise,b,  d,y,a, d,y,b, m,y+rise,a, d,y,b, m,y+rise,b, m,y+rise,a,  c,y,a, d,y,a, m,y+rise,a,  d,y,b, c,y,b, m,y+rise,b]}
+  /* wound so the slopes face outwards (they used to face in, so up close a roof looked hollow) */
+  for(let i=0;i<P.length;i+=9)for(let k=0;k<3;k++){const t=P[i+3+k];P[i+3+k]=P[i+6+k];P[i+6+k]=t}
   g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();return g}
 /* the gable end walls (triangles of stone under the roof ends) */
 export function gableEnds(x0,x1,z0,z1,y,rise,alongX=true){const g=new THREE.BufferGeometry();let P;
   if(alongX){const m=(z0+z1)/2;P=[x0,y,z0, x0,y,z1, x0,y+rise,m,  x1,y,z1, x1,y,z0, x1,y+rise,m]}else{const m=(x0+x1)/2;P=[x1,y,z0, x0,y,z0, m,y+rise,z0,  x0,y,z1, x1,y,z1, m,y+rise,z1]}
   g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();return g}
+
+
+/* ---------- lanterns: an iron housing with corner bars, a pyramid cap and a ring, the glow inside ----------
+   push parts as [geometry, colour] into S (iron) and G (glow). y is the bottom of the housing. */
+const IRONC='#2e2a28';
+export function lanternParts(S,G,x,y,z,s=1){const b=.17*s;
+  S.push([Bx(.44*s,.07*s,.44*s,x,y+.035*s,z),IRONC],[Bx(.48*s,.07*s,.48*s,x,y+.6*s,z),IRONC],[Cone(.38*s,.34*s,x,y+.635*s,z,4,Math.PI/4),IRONC],
+    [new THREE.TorusGeometry(.07*s,.02*s,4,8).translate(x,y+1.04*s,z),IRONC]);
+  for(const [dx,dz] of [[-1,-1],[1,-1],[-1,1],[1,1]])S.push([Bx(.05*s,.53*s,.05*s,x+dx*b,y+.32*s,z+dz*b),IRONC]);
+  G.push([Bx(.28*s,.5*s,.28*s,x,y+.32*s,z),'#ffd394'])}
+/* a lamp post: a stone footing sunk into the ground, a tapered iron post with a collar and the lantern on top */
+export function postLamp(S,G,x,y,z,s=1,foot='#8c8170'){S.push([Bx(.55*s,.9*s,.55*s,x,y-.3*s,z),foot],[Bx(.42*s,.12*s,.42*s,x,y+.21*s,z),foot],
+    [Cy(.075*s,.05*s,2.3*s,x,y+.2*s,z,6),IRONC],[Cy(.11*s,.11*s,.12*s,x,y+.45*s,z,6),IRONC],[Cy(.09*s,.13*s,.14*s,x,y+2.45*s,z,6),IRONC]);
+  lanternParts(S,G,x,y+2.57*s,z,s)}
 
 /* ---------- the far outline: blocks, towers and spires, a few thousand triangles ---------- */
 function proxyParts(){const P=[];const n=BASTION.length;
@@ -68,7 +84,7 @@ function proxyParts(){const P=[];const n=BASTION.length;
     P.push([Bx(L+1,h,WALL.thick,(x0+x1)/2+nx*o,WALL.down+h/2,(z0+z1)/2+nz*o,yaw),BAST])}
   for(const [x,z,r] of BASTION_TOWERS){P.push([Cy(r,r,4.2-WALL.down,x,WALL.down,z,10),BAST]);if(x===50||x===-40)P.push([Cone(r*.75,x===50?9:12,x,6.1,z,10),slate])}
   for(const g of GATEHOUSE)P.push([Bx(g.s,g.h-WALL.down,g.s,g.x,(g.h+WALL.down)/2,g.z),BAST],[Cone(g.s*.75,g.roof,g.x,g.h,g.z,4,Math.PI/4),slate]);
-  P.push([Bx(3.2,11-GATE.h,GATE.w,GATE.x,(11+GATE.h)/2,0),BAST]);
+  P.push([Bx(3.2,11-GATE.h,GATE.w+1.6,GATE.x,(11+GATE.h)/2,0),BAST]);for(const sg of[-1,1])P.push([Bx(5.2,11-WALL.down,.8,GATE.x-1,(11+WALL.down)/2,sg*(GATE.w/2+.38)),BAST]);
   for(const b of BUILDINGS){const bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,w=bb.x1-bb.x0,d=bb.z1-bb.z0;
     const band=(x,y,z,nx,ny,nz,c)=>c.copy(PAL.sand).lerp(PAL.glass,.45);
     if(b.kind==='hall'){P.push([Bx(w,b.h,d,cx,b.h/2,cz),SAND],[gable(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,true,.4),slate],[gableEnds(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof),SAND]);
@@ -187,7 +203,7 @@ export function buildCastle(){placeCastle();addCastleSolids();const M=mats(),Y=C
   for(let k=0;k<7;k++)cl.push([CASTLE.x+rr(-150,150),Y-rr(70,150),CASTLE.z+rr(-150,150),rr(100,160)]);
   clouds(cl);
   /* old ruins in the lowland */
-  const rm=new THREE.Mesh(merge(ruinParts()),rockMat);rm.castShadow=rm.receiveShadow=true;root.add(rm);
+  if(RUINS.length){const rm=new THREE.Mesh(merge(ruinParts()),rockMat);rm.castShadow=rm.receiveShadow=true;root.add(rm)}
   /* the hamlet, windmill, lakeside pavilion, bridge, lanterns along the paths, flowers and boulders */
   const ex=extras(),em=new THREE.Mesh(merge(ex.parts),rockMat);em.castShadow=em.receiveShadow=true;root.add(em);
   if(ex.lit.length){const lm=new THREE.Mesh(merge(ex.lit),M.lit);root.add(lm)}
@@ -198,7 +214,7 @@ const EX={};
 const NEAR_TREES=190,PATCH=[];export const FALLS_AT=[];
 
 /* still water with a soft sky sheen and slow ripples */
-function lakeMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:TIME,uDen:FOGD,uFog:{value:FOG},uNight:W.night,uSky:W.skyRef},
+function lakeMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uTime:TIME,uDen:FOGD,uFog:{value:FOG},uNight:W.night,uSky:W.skyRef},
   vertexShader:`varying vec3 vWP;void main(){vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:`uniform float uTime,uDen,uNight;uniform vec3 uFog,uSky;varying vec3 vWP;${GLNOISE}
     void main(){vec3 V=normalize(cameraPosition-vWP);float fr=pow(1.-max(V.y,0.),3.);float r=nz(vWP.xz*.5+uTime*.2)*nz(vWP.xz*.9-uTime*.15);
@@ -243,7 +259,7 @@ function extras(){const P=[],L=[],LIT=[],S=[],Y=CASTLE.y,PLAST=sandstone(C('#e8e
     box(x,z,y-1,y+1.15,1.7,4,yaw)}
   /* lanterns along the paths */
   for(const p of PATHS)for(let i=0;i<p.length-1;i++){const [ax,az]=p[i],[bx,bz]=p[i+1],l=Math.hypot(bx-ax,bz-az);for(let t=6;t<l;t+=16){const x=ax+(bx-ax)*t/l+(bz-az)/l*2,z=az+(bz-az)*t/l-(bx-ax)/l*2,y=topLocal(x,z);
-      P.push([Bx(.14,2.6,.14,x,y+1.2,z),TIMB],[Bx(.42,.08,.42,x,y+2.95,z),TIMB],[Bx(.38,.06,.38,x,y+2.45,z),TIMB]);L.push([Bx(.28,.42,.28,x,y+2.7,z),'#ffd394'])}}
+      const yl=Math.min(y,topLocal(x+.4,z),topLocal(x-.4,z),topLocal(x,z+.4),topLocal(x,z-.4));postLamp(P,L,x,yl,z,1,OLD)}}
   /* boulders scattered over the lowland */
   {const b=new GB();for(let k=0;k<Math.round(40*K);k++){const th=R()*6.2832,u=Math.sqrt(rr(.25,.85)),x=Math.cos(th)*rimLocal(th)*u,z=Math.sin(th)*rimLocal(th)*u;if(bastionDist(x,z)<40||pathDist(x,z)<4||EXTRA.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er))continue;rock(b,x,topLocal(x,z)-.3,z,rr(.6,2.2),R()<.4?1:0)}P.push([b.geo(),'attr'])}
   /* flowers in drifts over the meadows: poppies, buttercups, cornflowers and daisies */

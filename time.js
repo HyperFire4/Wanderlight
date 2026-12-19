@@ -57,7 +57,7 @@ export function updateTime(dt){
     scene.fog.density=FOGD.value=.026;hemi.color.lerp(tmpC.set('#7fe0e0'),.5);hemi.intensity*=.85;sun.intensity*=.7}
   sky.visible=!UW.under;
   if(grade){grade.uniforms.uUnder.value=UW.v;grade.uniforms.uTime.value=TIME.value;grade.uniforms.uRay.value=W.sunVis.value*(1-night)}
-  const hh=Math.floor(tod),mm=Math.floor((tod-hh)*60);$('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+' · '+phase(tod)+(timeRun?'':' · paused');
+  const hh=Math.floor(tod),mm=Math.floor((tod-hh)*60);{const t=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0'),p=phase(tod)+(timeRun?'':' · paused'),c=$('clock');if(c.dataset.t!==t+p){c.dataset.t=t+p;$('ctime').textContent=t;$('cphase').textContent=p;c.classList.toggle('night',tod<5.5||tod>=19)}}
   $('time').textContent='Time: '+phase(tod);
   hemi.intensity*=Math.PI;sun.intensity*=Math.PI;if(lantern)lantern.intensity*=Math.PI*14;
 }

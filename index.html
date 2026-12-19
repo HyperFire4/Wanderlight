@@ -120,17 +120,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 #hud button{background:rgba(30,27,58,.45);border:1px solid rgba(255,247,236,.3);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px;backdrop-filter:blur(6px)}
 #hud button:focus-visible,#go:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
 #hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);font-size:14px;opacity:.8;text-shadow:0 1px 8px rgba(0,0,0,.5);transition:opacity .6s;pointer-events:none;text-align:center;padding:0 16px}
-#clock{position:fixed;left:14px;top:16px;font-size:14px;opacity:.75;text-shadow:0 1px 8px rgba(0,0,0,.5);transition:opacity .4s}
+#clock{position:fixed;left:12px;top:12px;display:flex;align-items:center;gap:9px;padding:6px 14px 6px 7px;border-radius:999px;background:rgba(30,27,58,.45);border:1px solid rgba(255,247,236,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .4s;pointer-events:none;font-variant-numeric:tabular-nums}
+#clock .ci{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 40% 38%,#fff3c4,#ffc14d 55%,#f08a24);box-shadow:0 0 10px rgba(255,190,80,.7);transition:all .6s;flex:none}
+#clock.night .ci{background:transparent;box-shadow:inset -6px -3px 0 0 #f3eedd,0 0 8px rgba(220,230,255,.35);transform:rotate(-20deg)}
+#clock b{font-size:17px;letter-spacing:.5px;font-weight:600}
+#clock span.cp{font-size:12px;opacity:.75;text-transform:uppercase;letter-spacing:1.2px}
 .hidden{opacity:0!important;pointer-events:none}
 #dot{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(255,247,236,.7)}
 #joy{position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;border:2px solid rgba(255,247,236,.35);background:rgba(30,27,58,.2);pointer-events:none;display:none}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,247,236,.45)}
-@media(max-width:900px){#clock{top:auto;bottom:16px;left:14px}#map{top:12px}}
-@media(max-width:640px){#clock{top:auto;bottom:16px;left:14px}#hud{gap:6px;max-width:calc(100vw - 140px)}#hud button{padding:6px 11px;font-size:13px;min-height:36px}#hint{bottom:56px}}
+
+@media(max-width:640px){#clock b{font-size:15px}#clock span.cp{font-size:11px}#hud{gap:6px;max-width:calc(100vw - 140px)}#hud button{padding:6px 11px;font-size:13px;min-height:36px}#hint{bottom:56px}}
 #jump,#dive{position:fixed;right:22px;bottom:28px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:14px;display:none}
 #dive{bottom:110px}
-#map{position:fixed;left:14px;top:42px;border-radius:50%;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.35);transition:opacity .4s}
-@media(max-width:640px){#map{top:12px;left:12px}}
+#map{position:fixed;left:14px;top:58px;border-radius:50%;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.35);transition:opacity .4s}
+@media(max-width:640px){#map{top:54px;left:12px}}
 #mounts{position:fixed;right:22px;bottom:192px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:12px;display:none}
 #mountMenu{position:fixed;right:12px;top:62px;display:none;flex-direction:column;gap:6px;padding:8px;border-radius:16px;background:rgba(30,27,58,.82);border:1px solid rgba(255,247,236,.25);backdrop-filter:blur(8px);z-index:6;min-width:230px}
 #mountMenu.open{display:flex}
@@ -148,7 +152,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button id="phoneBtn">Phone</button>
   <button id="photo">Hide interface</button>
 </div>
-<div id="clock" class="hidden"></div>
+<div id="clock" class="hidden"><span class="ci"></span><b id="ctime">06:00</b><span class="cp" id="cphase"></span></div>
 <canvas id="map" class="hidden" aria-label="Mini map. Click for the whole island"></canvas>
 <div id="dot" class="hidden"></div>
 <div id="hint" class="hidden">Click to look around · Esc to free the mouse</div>

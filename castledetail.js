@@ -6,7 +6,7 @@ import {MOBILE,vn} from './util.js';
 import {TIME,FOG,FOGD,GLNOISE,W} from './scene.js';
 import {merge} from './helpers.js';
 import {BASTION,BASTION_TOWERS,BUILDINGS,FOUNTAIN,GATE,GATEHOUSE,RAMP,WALL,bounds,FLYING,ARCADE,rampY} from './castleplan.js';
-import {PAL,SAND,BAST,TRIM,slate,Bx,Cy,Cone,gable,gableEnds} from './castle.js';
+import {PAL,SAND,BAST,TRIM,slate,Bx,Cy,Cone,gable,gableEnds,lanternParts,postLamp} from './castle.js';
 import {triUV} from './castletex.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -37,9 +37,9 @@ function rose(B,M,u,v,r){const g=new THREE.CircleGeometry(r,LO?10:18).translate(
 export const STEP={rise:.225,n:4,tread:.38,land:.9};
 function doorway(B,M0,u,w,h,grand=false){const M=M0.clone().multiply(new THREE.Matrix4().makeTranslation(0,STEP.rise*STEP.n,0)),a=h-w/2,sw=w+(grand?5:1.8);
   for(let k=1;k<=STEP.n;k++){const d=STEP.land+STEP.tread*(STEP.n-k),hh=STEP.rise*k;B.s.push([on(M0,Bx(sw,hh,d,u,hh/2,d/2)),TRIM])}
-  if(grand)for(const s2 of[-1,1]){const d=STEP.land+STEP.tread*STEP.n;B.s.push([on(M0,Bx(.5,1.9,d,u+s2*(sw/2+.25),.95,d/2)),SAND],[on(M0,Bx(.62,.18,d+.1,u+s2*(sw/2+.25),1.95,d/2)),TRIM]);
-    statue(B,new THREE.Vector3(u+s2*(sw/2+.25),2.05,d-.4).applyMatrix4(M0),M0,0,.85,s2>0?2:0)}
-  if(!grand&&!LO)for(const s2 of[-1,1]){const nu=u+s2*(w/2+1.75);niche(B,M0,nu,1.05,1.25,3.1);B.s.push([on(M0,Bx(.8,1,.7,nu,.5,.38)),TRIM]);statue(B,new THREE.Vector3(nu,1,.42).applyMatrix4(M0),M0,0,.9,(s2>0)+((u*7|0)&1))}
+  if(grand)for(const s2 of[-1,1]){const d=STEP.land+STEP.tread*STEP.n,cu=u+s2*(sw/2+.25);B.s.push([on(M0,Bx(.5,1.9,d,cu,.95,d/2)),SAND],[on(M0,Bx(.62,.18,d+.1,cu,1.95,d/2)),TRIM]);
+    /* a stone ball on each cheek wall, where statues used to stand */
+    B.s.push([on(M0,new THREE.SphereGeometry(.24,10,8).translate(cu,2.28,d-.45)),TRIM])}
   B.s.push([on(M,Bx(w,a,.16,u,a/2,.06)),WOOD]);
   const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute([u-w/2,a,.14, u+w/2,a,.14, u,h,.14],3));tg.computeVertexNormals();B.s.push([on(M,tg),WOOD]);
   for(const y of[.9,a-.9])B.s.push([on(M,Bx(w,.12,.1,u,y,.2)),IRON]);B.s.push([on(M,Bx(.06,a,.1,u,a/2,.2)),IRON]);
@@ -65,7 +65,12 @@ function niche(B,M,u,v,w,h){const a=h-w/2;B.s.push([on(M,Bx(w,a,.04,u,v+a/2,.03)
 function quoins(B,x,z,sx,sz,h){if(LO)return;for(let y=1,k=0;y<h-.6;y+=.56,k++){const l=k%2?.9:.5;B.s.push([Bx(l,.5,.1,x-sx*l/2,y+.25,z+sz*.05),TRIM],[Bx(.1,.5,k%2?.5:.9,x+sx*.05,y+.25,z-sz*(k%2?.25:.45)),TRIM])}}
 /* a band of little pointed arches under the cornice */
 function frieze(B,M,u0,u1,y){if(LO)return;for(let u=u0+.6;u<u1-.5;u+=1.1){for(const s of[-1,1]){const b=new THREE.BoxGeometry(.5,.09,.1);b.rotateZ(-s*.9);b.translate(u+s*.17,y,.06);B.s.push([on(M,b),TRIM])}B.s.push([on(M,Bx(.09,.5,.1,u-.55,y-.3,.06)),TRIM])}}
-function lamp(B,M,u,v,w){B.s.push([on(M,Bx(.08,.08,w,u,v-.05,w/2)),IRON],[on(M,Bx(.32,.06,.32,u,v+.3,w)),IRON],[on(M,Bx(.32,.06,.32,u,v-.28,w)),IRON]);B.lamp.push([on(M,Bx(.24,.5,.24,u,v,w)),'#ffd394'])}
+/* a wall lantern: a back plate fixed to the wall, an iron arm, and the lantern hanging from its tip */
+function lamp(B,M,u,v,w){const S=[],G=[],k=.8;w=Math.max(w,.5);
+  S.push([Bx(.3,.55,.06,u,v+.28,.03),IRON],[Bx(.07,.07,w,u,v+.5,w/2),IRON],[Bx(.05,.36,.05,u,v+.32,w*.45).rotateX(0),IRON],[Bx(.04,.22,.04,u,v+.38,w),IRON]);
+  lanternParts(S,G,u,v-.62,w,k);for(const [g,c] of S)B.s.push([on(M,g),c]);for(const [g,c] of G)B.lamp.push([on(M,g),c])}
+/* a lamp post standing on the ground (courtyard frame) */
+function lampPost(B,x,y,z,s=1){const S=[],G=[];postLamp(S,G,x,y,z,s,TRIM);B.s.push(...S);B.lamp.push(...G)}
 /* battlements along a face: a parapet and merlons, from u0 to u1 at height y */
 function merlons(B,M,u0,u1,y,col,th=.6,step=2.1){const L=u1-u0;B.s.push([on(M,Bx(L,1.05,th,(u0+u1)/2,y+.52,-th/2)),col]);
   const n=Math.max(1,Math.floor(L/step));for(let i=0;i<n;i++){const u=u0+(i+.5)*L/n;B.s.push([on(M,Bx(.95,.75,th,u,y+1.05+.37,-th/2)),col])}}
@@ -100,19 +105,23 @@ function tasks(B){const T=[];
       B.s.push([on(M,Bx(l,1.2,1.2,m,WALL.down+3,WALL.thick-.35+.3)),BAST]);
       merlons(B,M.clone().multiply(new THREE.Matrix4().makeTranslation(0,0,WALL.thick-.35)),a,b,0,BAST,.7);
       /* lanterns along the inner edge of the parapet */
-      for(let u=a+6;u<b-3;u+=14)lamp(B,M.clone().multiply(new THREE.Matrix4().makeTranslation(0,0,WALL.thick-1.1)).multiply(new THREE.Matrix4().makeRotationY(Math.PI)),-u,1.65,.3)}});
+      for(let u=a+6;u<b-3;u+=14){const p=new THREE.Vector3(u,0,WALL.thick-1.45).applyMatrix4(M);lampPost(B,p.x,0,p.z,.9)}}});
   for(const [x,z,r] of BASTION_TOWERS)T.push(()=>{B.s.push([Cy(r,r,2.6-WALL.down,x,WALL.down,z,LO?14:24),BAST],[Cy(r+.35,r,.8,x,2.4,z,LO?14:24),TRIM]);ringMerlons(B,x,z,r,2.9,BAST);
     B.s.push([Cy(r-.4,r-.4,.2,x,2.6,z,LO?14:24),'#9b8f7c']);if(x===50||x===-40){const tall=x===50?9:12;B.s.push([Cy(r*.62,r*.62,3.2,x,2.9,z,12),SAND],[Cone(r*.75,tall,x,6.1,z,LO?10:16),slate]);goldBand(B,x,6.1+tall*.35,z,r*.5,LO?10:16);finial(B,x,6.1+tall-.2,z,1)}else ringCorbels(B,x,z,r,2.4,BAST)});
   /* gatehouse: two square towers, the arch between them, a raised portcullis and the open gates */
   T.push(()=>{for(const g of GATEHOUSE){const h=g.h-WALL.down;B.s.push([Bx(g.s,h,g.s,g.x,WALL.down+h/2,g.z),BAST],[Bx(g.s+.5,.4,g.s+.5,g.x,g.h-.2,g.z),TRIM],[Cone(g.s*.78,g.roof,g.x,g.h,g.z,4,Math.PI/4),slate]);finial(B,g.x,g.h+g.roof-.2,g.z,.9);for(const [dx,dz] of[[-1,-1],[1,-1],[-1,1],[1,1]])pinnacle(B,g.x+dx*g.s/2,g.h,g.z+dz*g.s/2,.8);for(const [nx,nz] of[[-1,0],[1,0],[0,-1],[0,1]])corbels(B,faceM(g.x,g.z,nx,nz,g.s/2),-g.s/2,g.s/2,g.h-.4);
       for(const [nx,nz] of [[-1,0],[1,0],[0,Math.sign(g.z)]]){const M=faceM(g.x,g.z,nx,nz,g.s/2);lancet(B,M,0,5.4,.9,2.2,R()<.6);if(!LO)lancet(B,M,0,1.3,.6,1.6,false)}}
-    const M=faceM(GATE.x,0,-1,0,1.4);B.s.push([on(M,Bx(GATE.w+.1,11-GATE.h,2.8,0,(11+GATE.h)/2,-1.4)),BAST]);
+    const M=faceM(GATE.x,0,-1,0,1.4);B.s.push([on(M,Bx(GATE.w+1.6,11-GATE.h,2.8,0,(11+GATE.h)/2,-1.4)),BAST]);
+    /* jambs: solid stone between the gate opening and each tower, so no sky shows through */
+    for(const sg of[-1,1])B.s.push([Bx(5.2,11-WALL.down,.8,GATE.x-1,(11+WALL.down)/2,sg*(GATE.w/2+.38)),BAST]);
     const ag=new THREE.BufferGeometry(),a=GATE.h-1.6,w=GATE.w/2;ag.setAttribute('position',new THREE.Float32BufferAttribute([-w,a,.02, 0,GATE.h,.02, -w,GATE.h,.02, w,a,.02, w,GATE.h,.02, 0,GATE.h,.02],3));ag.computeVertexNormals();B.s.push([on(M,ag),BAST]);
     const L=w*1.12;for(const s of[-1,1]){const b=new THREE.BoxGeometry(L+.6,.45,.5);b.rotateZ(-s*Math.atan2(1.6,w));b.translate(s*w/2,a+.8,.15);B.s.push([on(M,b),TRIM])}
     for(let i=-5;i<=5;i++)B.s.push([on(M,Bx(.1,2.2,.1,i*w/5.5,GATE.h-.6,-.9)),IRON]);for(let k=0;k<2;k++)B.s.push([on(M,Bx(GATE.w,.1,.1,0,GATE.h-.2-k*.9,-.9)),IRON]);
     for(const s of[-1,1])B.s.push([Bx(2.5,GATE.h-.9,.2,GATE.x+.2,(GATE.h-.9)/2,s*(w-.25)),WOOD]);
     merlons(B,faceM(GATE.x,0,-1,0,1.4),-GATE.w/2-.2,GATE.w/2+.2,11,BAST,.6,1.6);
-    for(const s of[-1,1]){lamp(B,M,s*(w+1.2),4.3,.5);niche(B,M,s*1.9,6.4,1.15,2.8);statue(B,new THREE.Vector3(s*1.9,6.5,.42).applyMatrix4(M),M,0,.95,2)}});
+    {const MT=faceM(GATE.x,0,-1,0,GATE.x-GATEHOUSE[0].x+GATEHOUSE[0].s/2);for(const s of[-1,1])lamp(B,MT,s*(w+1.45),4.3,.5)}
+    /* a carved panel over the arch in place of the old statues */
+    B.s.push([on(M,Bx(3.6,1.6,.2,0,7.3,.1)),TRIM],[on(M,Bx(3.1,1.15,.12,0,7.3,.24)),BAST]);});
   /* the ramp up to the gate: paving edged with low walls, and an outer gate at its foot */
   T.push(()=>{const dx=RAMP.x0-RAMP.x1,dy=-RAMP.y1,L=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),mx=(RAMP.x0+RAMP.x1)/2,my=RAMP.y1/2;
     for(const s of[-1,1]){const b=new THREE.BoxGeometry(L,7,.6);b.translate(0,-2.6,0);b.rotateZ(ang);b.translate(mx,my,s*(RAMP.w/2+.3));B.s.push([b,BAST]);
@@ -124,7 +133,7 @@ function tasks(B){const T=[];
   /* the fountain: a basin, a pedestal with a bowl that spills a curtain of water, a figure on top, and four arcing jets */
   T.push(()=>{const {x,z,r}=FOUNTAIN,s=LO?14:24;B.s.push([Cy(r,r,.75,x,0,z,s,true),TRIM],[Cy(r-.35,r-.35,.75,x,0,z,s,true),TRIM],[new THREE.RingGeometry(r-.35,r,s).rotateX(-Math.PI/2).translate(x,.75,z),TRIM],
       [Cy(r+.2,r+.2,.18,x,0,z,s),TRIM],[Cy(.45,.35,2.2,x,0,z,10),TRIM],[Cy(.4,1.3,.5,x,2,z,14),TRIM],[Cy(1.32,1.3,.14,x,2.5,z,14),TRIM],[Cy(.28,.2,.5,x,2.5,z,8),TRIM]);
-    statue(B,new THREE.Vector3(x,3,z),new THREE.Matrix4().makeRotationY(-.6),0,.62,1);
+    B.s.push([Cy(.18,.7,.32,x,3,z,14),TRIM],[Cy(.72,.7,.1,x,3.32,z,14),TRIM],[Cy(.12,.09,.55,x,3.4,z,8),TRIM],[new THREE.SphereGeometry(.2,10,8).scale(1,1.3,1).translate(x,4.12,z),TRIM]);
     for(let i=0;i<4;i++){const a=i/4*6.2832+.4;B.s.push([new THREE.SphereGeometry(.22,8,6).scale(1,.8,1.3).rotateY(-a).translate(x+Math.cos(a)*(r-.15),.95,z+Math.sin(a)*(r-.15)),TRIM])}
     B.fx.push(waterMesh(new THREE.CircleGeometry(r-.35,s).rotateX(-Math.PI/2).translate(x,.62,z),'pool'),waterMesh(new THREE.CylinderGeometry(1.3,1.75,1.9,s,1,true).translate(x,1.55,z),'fall'));
     for(let i=0;i<4;i++){const a=i/4*6.2832+.4,c=Math.cos(a),sn=Math.sin(a),p0=new THREE.Vector3(x+c*(r-.6),.95,z+sn*(r-.6)),p2=new THREE.Vector3(x+c*.6,.62,z+sn*.6),p1=new THREE.Vector3(x+c*(r*.55),2.3,z+sn*(r*.55));
@@ -159,7 +168,7 @@ function building(B,b){const T=[],bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z
       const step=b.kind==='tower'?(2*half>8?3.2:7):3.7,n=Math.max(1,Math.floor((2*half-1.6)/step));
       for(let f=0;f<b.floors;f++){if(b.kind==='tower'&&f===0)continue;for(let i=0;i<n;i++){const u=-half+.8+(i+.5)*(2*half-1.6)/n;if(Math.abs(u-du)<b.door.w/2+(b.id==='chapel'?4:2.8)&&f<1)continue;
           const w=b.kind==='tower'?1:1.25,h=Math.min(fh*.55,2.7);lancet(B,M,u,f*fh+fh*.3,w,h,R()<.62);
-          if(b.kind==='hall'&&f===1&&nz!==0&&i%2===1&&i<n-1&&!LO){const um=u+(2*half-1.6)/n/2;niche(B,M,um,f*fh+.5,1.05,2.6);statue(B,new THREE.Vector3(um,f*fh+.6,.38).applyMatrix4(M),M,0,.78,i%3)}}}});
+}}});
     T.push(()=>{if(b.kind==='hall'){const alongX=hx>=hz||b.apse;B.s.push([gable(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,alongX,.6),slate],[gableEnds(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,alongX),SAND]);
         B.s.push([alongX?Bx(2*hx+1.4,.3,.3,cx,b.h+b.roof+.05,cz):Bx(.3,.3,2*hz+1.4,cx,b.h+b.roof+.05,cz),'#3d4554']);
         if(alongX)cresting(B,bb.x0-.4,bb.x1+.4,b.h+b.roof+.2,cz);
@@ -174,7 +183,7 @@ function building(B,b){const T=[],bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z
             for(const sg of[1,-1]){const g=new THREE.BufferGeometry(),zf=zc-sg*.3;g.setAttribute('position',new THREE.Float32BufferAttribute(sg>0?[xa,4.2,zf, m,5.1,zf, xa,5.3,zf, xb,4.2,zf, xb,5.3,zf, m,5.1,zf]:[xa,4.2,zf, xa,5.3,zf, m,5.1,zf, xb,4.2,zf, m,5.1,zf, xb,5.3,zf],3));g.computeVertexNormals();B.s.push([g,SAND])}
             for(const k of[-1,1]){const bx=new THREE.BoxGeometry(w*1.12,.22,.66);bx.rotateZ(-k*Math.atan2(.9,w));bx.translate(m+k*w/2,4.66,zc);B.s.push([bx,TRIM])}}
           const xa=cols[0]-.6,xb=cols[cols.length-1]+.6;B.s.push([Bx(xb-xa,.6,.7,(xa+xb)/2,5.6,zc),TRIM]);
-          const rf=new THREE.BufferGeometry();rf.setAttribute('position',new THREE.Float32BufferAttribute([xa,5.9,zc-.4, xb,5.9,zc-.4, xa,7.1,bb.z0, xb,5.9,zc-.4, xb,7.1,bb.z0, xa,7.1,bb.z0],3));rf.computeVertexNormals();B.s.push([rf,slate]);
+          const rf=new THREE.BufferGeometry();rf.setAttribute('position',new THREE.Float32BufferAttribute([xa,5.9,zc-.4, xa,7.1,bb.z0, xb,5.9,zc-.4, xb,5.9,zc-.4, xa,7.1,bb.z0, xb,7.1,bb.z0],3));rf.computeVertexNormals();B.s.push([rf,slate]);
           B.s.push([Bx(xb-xa,.15,3.4,(xa+xb)/2,5.35,zc+1.7),WOOD])}
         if(b.oriels&&!LO)for(const x of[-15,-1,13]){/* bay windows on corbels, overlooking the outer wall */
           const z=bb.z1+.7,y0=fh*1.05,y1=fh*2.6;B.s.push([Bx(3,y1-y0,1.4,x,(y0+y1)/2,z),SAND],[new THREE.ConeGeometry(1.7,2.2,4).rotateY(Math.PI/4).rotateX(Math.PI).translate(x,y0-1.1,z),SAND],

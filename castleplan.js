@@ -27,7 +27,8 @@ export const GATE={x:-46,w:6,h:5.6};          // gate opening in the west wall, 
 export const RAMP={x0:-46,x1:-84,y1:-24,w:5.5}; // the ramp climbs from the landing meadow at x1 up to the gate
 /* the lowland around the castle hill: a lake fed by one of the streams, and old ruins */
 export const LAKE={x:30,z:-80,r:15,y:-27.2};
-export const RUINS=[{k:'tower',x:104,z:38,r:5.5},{k:'stones',x:-70,z:78,r:11},{k:'arch',x:62,z:80,yaw:.5},{k:'wall',x:-20,z:-96,yaw:.15,len:20}];
+/* the old ruins are taken out for now (they were {k:'tower'|'stones'|'arch'|'wall',x,z,...}) */
+export const RUINS=[];
 export const WALL={down:-11,top:0,thick:2.6,parapet:1.35,merlon:.75};
 
 /* ---------- buildings ----------
@@ -126,7 +127,8 @@ export function addCastleSolids(){const Y=CASTLE.y;
   const cyl=(lx,lz,y0,y1,r)=>{const [x,z]=toWorld(lx,lz);return addCyl(x,z,Y+y0,Y+y1,r)};
   for(const [x,z,r] of BASTION_TOWERS)cyl(x,z,WALL.down,4.2,r+.3);
   for(const g of GATEHOUSE)box(g.x,g.z,WALL.down,g.h,g.s/2+.1,g.s/2+.1);
-  box(GATE.x,0,GATE.h,11,1.6,GATE.w/2);   // the arch over the gate
+  box(GATE.x,0,GATE.h,11,1.6,GATE.w/2+.8);   // the arch over the gate
+  for(const sg of[-1,1])box(GATE.x-1,sg*(GATE.w/2+.38),WALL.down,11,2.6,.4);   // the jambs that close the gap between the gate and its towers
   /* every building is solid: its inside will be a separate place you step into through its door (see DOORS) */
   for(const b of BUILDINGS){const bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,hx=(bb.x1-bb.x0)/2,hz=(bb.z1-bb.z0)/2;
     if(b.kind==='oct'||b.kind==='round')cyl(b.x,b.z,0,b.h+2,b.r+.35);
@@ -136,11 +138,11 @@ export function addCastleSolids(){const Y=CASTLE.y;
     /* the door: a spot just outside it, facing out, where stepping in will one day take you inside */
     const sd=b.door.side,n2=sd==='-x'?[-1,0]:sd==='+x'?[1,0]:sd==='-z'?[0,-1]:[0,1],off=(b.kind==='oct'||b.kind==='round')?b.r:(n2[0]?hx:hz),at=b.door.at||0;
     DOORS.push({id:b.id,name:b.name,x:(n2[0]?cx:cx+at)+n2[0]*(off+.9),z:(n2[1]?cz:cz+at)+n2[1]*(off+.9),nx:n2[0],nz:n2[1],w:b.door.w})
-    /* the flight of steps up to the door's landing (see castledetail.js doorway), and statue plinths either side */
+    /* the flight of steps up to the door's landing (see castledetail.js doorway), and the chapel's cheek walls */
     const fx=(n2[0]?cx:cx+at)+n2[0]*off,fz=(n2[1]?cz:cz+at)+n2[1]*off,grand=b.id==='chapel',sw=b.door.w+(grand?5:1.8);
     for(let k=1;k<=4;k++){const d=.9+.38*(4-k),mx=fx+n2[0]*d/2,mz=fz+n2[1]*d/2;if(n2[0])box(mx,mz,0,.225*k,d/2,sw/2);else box(mx,mz,0,.225*k,sw/2,d/2)}
-    for(const s2 of[-1,1]){const u=grand?sw/2+.25:b.door.w/2+1.75,d=grand?(.9+.38*4)/2:.4,len=grand?(.9+.38*4)/2:.4,ox=fx+n2[0]*d+(n2[1]?s2*u:0),oz=fz+n2[1]*d+(n2[0]?s2*u:0);
-      if(n2[0])box(ox,oz,0,grand?2.1:2.9,len,.3);else box(ox,oz,0,grand?2.1:2.9,.3,len)}}
+    if(grand)for(const s2 of[-1,1]){const u=sw/2+.25,d=(.9+.38*4)/2,ox=fx+n2[0]*d+(n2[1]?s2*u:0),oz=fz+n2[1]*d+(n2[0]?s2*u:0);
+      if(n2[0])box(ox,oz,0,2.1,d,.3);else box(ox,oz,0,2.1,.3,d)}}
   /* low walls along the ramp, following its slope */
   {const dx=RAMP.x0-2-RAMP.x1,dy=-RAMP.y1,L=Math.hypot(dx,dy),T=[dx/L*CASTLE.ca,dy/L,dx/L*CASTLE.sa],U=[-dy/L*CASTLE.ca,dx/L,-dy/L*CASTLE.sa],S=[-CASTLE.sa,0,CASTLE.ca];
     for(const s of[-1,1]){const [wx,wz]=toWorld((RAMP.x0-2+RAMP.x1)/2,s*(RAMP.w/2+.3));addObb([wx+U[0]*.4,Y+RAMP.y1/2+U[1]*.4,wz+U[2]*.4],[T,U,S],[L/2,1,.35])}}
@@ -152,3 +154,6 @@ export function addCastleSolids(){const Y=CASTLE.y;
     else if(r.k==='arch')for(const s of[-1,1])box(r.x+Math.cos(r.yaw)*s*3,r.z+Math.sin(r.yaw)*s*3,y-1,y+6.5,.8,.8);
     else for(let i=0;i<9;i++){const a=i/9*6.2832;box(r.x+Math.cos(a)*r.r,r.z+Math.sin(a)*r.r,y-1,y+3.6,.6,.45,a)}}
   CASTLE.ready=true}
+
+/* the lake's water level (world y) if (x,z) is over it, otherwise null: you can swim in it */
+export function lakeAt(x,z){if(!CASTLE.ready)return null;const [lx,lz]=toLocal(x,z);return Math.hypot(lx-LAKE.x,lz-LAKE.z)<LAKE.r*1.02?CASTLE.y+LAKE.y:null}

@@ -28,6 +28,7 @@ function cinematic(T){if(!cine)cine={x:pl.x,y:pl.y,z:pl.z,yaw:pl.yaw,pitch:pl.pi
 export function endCinematic(){if(cine){pl.x=cine.x;pl.y=cine.y;pl.z=cine.z;pl.yaw=cine.yaw;pl.pitch=cine.pitch;cine=null}}
 function toast(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),4200)}
 import {pushOut,surfaceBelow} from './solids.js';
+import {lakeAt} from './castleplan.js';
 import {groundH} from './terrain.js';
 import {WORLD_R} from './island.js';
 import {updateCastle} from './castle.js';
@@ -56,12 +57,14 @@ export function frame(){
     else{
     const sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw);
     const h=H(pl.x,pl.z),jet=onJetty(pl.x,pl.z),deck=JET.y+.07+1.7;
-    const swim=h<-1.35&&!(jet&&pl.y>=deck-.05)&&pl.y<SURF+.05&&!(surfaceBelow(pl.x,pl.z,pl.y)>SURF-1.7);
-    if(swim!==pl.swim){pl.swim=swim;{const b=$('scoot');if(b)b.style.display=swim&&MOBILE?'block':'none'}if(swim){pl.vy*=.25;if(pl.vy<-1){splash();splashBurst(pl.x,pl.z,.5);buzz(120)}}$('dive').style.display=swim&&MOBILE?'block':'none';$('jump').textContent=swim?'Up':'Jump'}
+    /* the lake on Highcrest is swimmable too: its level stands in for the sea's */
+    const lk=lakeAt(pl.x,pl.z),wl=lk===null?0:lk,surf=wl+SURF;pl.surf=surf;
+    const swim=lk!==null?pl.y<surf+.05&&surfaceBelow(pl.x,pl.z,wl)<wl-1.35:h<-1.35&&!(jet&&pl.y>=deck-.05)&&pl.y<SURF+.05&&!(surfaceBelow(pl.x,pl.z,pl.y)>SURF-1.7);
+    if(swim!==pl.swim){pl.swim=swim;{const b=$('scoot');if(b)b.style.display=swim&&MOBILE?'block':'none'}if(swim){pl.vy*=.25;if(pl.vy<-1){splash();if(lk===null)splashBurst(pl.x,pl.z,.5);buzz(120)}}$('dive').style.display=swim&&MOBILE?'block':'none';$('jump').textContent=swim?'Up':'Jump'}
     if(gear.glide){if(upEdge)closeGlider();else glideStep(dt,mx,mz,run)}
     else if(swim){
       /* the open sea: too rough to swim; if you end up out there, Nila comes to fetch you */
-      {const rr=Math.hypot(pl.x,pl.z);if(rr>SEA_R+10){if(!pl.stranded){pl.stranded=true;toast('The open sea is too rough to swim. '+NAME+' is coming for you');callDragon()}pl.vx=pl.vz=0;pl.y=SURF}
+      if(lk===null){const rr=Math.hypot(pl.x,pl.z);if(rr>SEA_R+10){if(!pl.stranded){pl.stranded=true;toast('The open sea is too rough to swim. '+NAME+' is coming for you');callDragon()}pl.vx=pl.vz=0;pl.y=SURF}
        else if(rr>SEA_R){pl.x*=SEA_R/rr;pl.z*=SEA_R/rr;pl.vx*=.3;pl.vz*=.3;if(!pl.seaWarn||T-pl.seaWarn>8){pl.seaWarn=T;toast('The open sea is too rough to swim. Fly out with '+NAME+' (F)')}}}
       if(pl.stranded){}else{const sub=pl.y<-.45,sc=gear.scoot,spd=sc?(run?24:15):(run?5.4:3.1),dive=sub||pl.pitch<-.32;
       const cp=dive?Math.cos(pl.pitch):1,spv=dive?Math.sin(pl.pitch):0;
@@ -70,10 +73,10 @@ export function frame(){
       const k=Math.min(1,dt*(sc?1.6:3));pl.vx+=(tvx-pl.vx)*k;pl.vz+=(tvz-pl.vz)*k;pl.vy+=(tvy-pl.vy)*Math.min(1,dt*4);
       let nx=pl.x+pl.vx*dt,nz=pl.z+pl.vz*dt;if(Math.hypot(nx,nz)>WORLD_R){nx=pl.x;nz=pl.z;pl.vx=pl.vz=0}
       pl.x=nx;pl.z=nz;pl.y+=pl.vy*dt;pushOut(pl,.5);
-      let fl=groundH(pl.x,pl.z)+.6;
-      if(gear.scoot){const sp=Math.sin(pl.pitch),cp=Math.cos(pl.pitch),fwd=1.3*cp+.72*sp,drop=.72*cp-1.3*sp+.35,ax=pl.x-Math.sin(pl.yaw)*fwd,az=pl.z-Math.cos(pl.yaw)*fwd;fl=Math.max(fl,groundH(ax,az)+drop,groundH(pl.x,pl.z)+.95)}
+      let fl=(lk===null?groundH(pl.x,pl.z):surfaceBelow(pl.x,pl.z,pl.y+.6))+.6;
+      if(gear.scoot&&lk===null){const sp=Math.sin(pl.pitch),cp=Math.cos(pl.pitch),fwd=1.3*cp+.72*sp,drop=.72*cp-1.3*sp+.35,ax=pl.x-Math.sin(pl.yaw)*fwd,az=pl.z-Math.cos(pl.yaw)*fwd;fl=Math.max(fl,groundH(ax,az)+drop,groundH(pl.x,pl.z)+.95)}
       if(pl.y<fl){pl.y=fl;pl.vy=Math.max(pl.vy,0)}
-      if(pl.y>SURF){pl.y=SURF;pl.vy=Math.min(pl.vy,0)}
+      if(pl.y>surf){pl.y=surf;pl.vy=Math.min(pl.vy,0)}
       pl.ground=false;pl.bob+=dt*(len>.1?3:1.4);}
     }else{
       const sp=(run?9:4.2)*dt;pl.vx=pl.vz=0;
@@ -91,7 +94,7 @@ export function frame(){
     }
     adapt(dt);
   }else{pl.yaw+=dt*.012}
-  camera.position.set(pl.x,pl.y+(pl.swim?(pl.y>SURF-.1?Math.sin(T*1.3)*.09:Math.sin(pl.bob)*.04):Math.sin(pl.bob)*.045),pl.z);
+  camera.position.set(pl.x,pl.y+(pl.swim?(pl.y>(pl.surf??SURF)-.1?Math.sin(T*1.3)*.09:Math.sin(pl.bob)*.04):Math.sin(pl.bob)*.045),pl.z);
   camera.rotation.set(0,0,0);camera.rotateY(pl.yaw);camera.rotateX(pl.pitch);if(gear.bank)camera.rotateZ(gear.bank);
   if(ride.on&&ride.roll)camera.rotateZ(ride.roll);
   updateDragon(dt,T);rideCamera();updateWaterFx(dt);

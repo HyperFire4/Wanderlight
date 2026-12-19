@@ -67,7 +67,9 @@ export function initGear(){
 export function toggleScooter(){gear.scoot=!gear.scoot;const b=$('scoot');if(b)b.classList.toggle('on',gear.scoot);
   say(gear.scoot?(pl.swim?'Scooter on: look where you want to go':'Scooter ready: it starts when you are in the water'):'Scooter off')}
 
-function altitude(){const g=onJetty(pl.x,pl.z)?Math.max(H(pl.x,pl.z),JET.y+.07):H(pl.x,pl.z);return pl.y-1.7-Math.max(g,0)}
+/* height of your feet above whatever is below: Kinara, the sea, or a sky island, the castle and its buildings
+   (it used to look at Kinara only, so on a sky island every jump opened the glider instead) */
+function altitude(){const g=onJetty(pl.x,pl.z)?Math.max(H(pl.x,pl.z),JET.y+.07):H(pl.x,pl.z);return pl.y-1.7-Math.max(g,0,surfaceBelow(pl.x,pl.z,pl.y-1.5))}
 export function canGlide(){return !pl.ground&&!pl.swim&&!gear.glide&&altitude()>1.6}
 export function openGlider(){gear.glide=true;openT=0;gear.v=Math.max(9,Math.hypot(pl.vx,pl.vz));gear.lastYaw=pl.yaw;pl.vy=Math.max(pl.vy,-1);
   if(!gear.hinted){gear.hinted=true;say('Glider open (look up to see the wing). Look down to dive faster, up to slow down. Space to let go.')}}
