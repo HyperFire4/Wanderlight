@@ -1,6 +1,7 @@
 /* The player character: "Animated Stylized Character - Rogue Warrior" by Karthik Naidu (CC BY 4.0).
-   Idle, walk and run come with the model. Jump, fall, landing, treading water, swimming, diving,
-   riding Nila, the scooter and the glider are posed here from limb directions on its Mixamo skeleton.
+   Idle, walk, jog, sprint, swim, tread water and the jump are motion capture from Quaternius' Universal
+   Animation Library (CC0), retargeted to this skeleton by tools/retarget.js into hero_anims.json.
+   Falling, diving, riding Nila, the scooter and the glider are posed here from limb directions.
    Directions are in the character's own frame: +x his left, +y up, +z forward. */
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -104,10 +105,32 @@ function setup(g){model=g.scene;scene.add(holder);tilt.add(model);
   for(const c of g.animations){const n=c.name.split('|').pop().toLowerCase();if(n==='attack')continue;HERO.act[n]=mixer.clipAction(c)}
   for(const c of clips()){const a=mixer.clipAction(c);if(!c.loopMode){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}HERO.act[c.name]=a}
   for(const [b,r] of REST){b.quaternion.copy(r.q);b.position.copy(r.p)}
-  HERO.holder=holder;HERO.ready=true;play("idle",0)}
+  swordToBack();
+  HERO.holder=holder;HERO.ready=true;play('idle',0);
+  fetch('./hero_anims.json').then(r=>r.json()).then(j=>{HERO.speed=j.speed;for(const c of j.clips){const clip=THREE.AnimationClip.parse(c);
+      const a=mixer.clipAction(clip);if(/^(jumpStart|land)$/.test(clip.name)){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}
+      const old=HERO.act[clip.name];HERO.act[clip.name]=a;if(old&&cur===old){HERO.state='';play(clip.name,.2)}}HERO.mocap=true}).catch(e=>console.error('hero anims',e))}
+
+/* the sword goes on his back, hilt up over the right shoulder, blade flat against the back */
+function swordToBack(){const sw=model.getObjectByName('Sword');if(!sw)return;let mesh=null;sw.traverse(o=>{if(o.isMesh&&!mesh)mesh=o});if(!mesh)return;
+  model.updateMatrixWorld(true);mesh.geometry.computeBoundingBox();const bb=mesh.geometry.boundingBox,sz=bb.getSize(new THREE.Vector3()),ctr=bb.getCenter(new THREE.Vector3());
+  const ax=['x','y','z'],li=ax.reduce((m,k)=>sz[k]>sz[m]?k:m,'x'),ti=ax.reduce((m,k)=>sz[k]<sz[m]?k:m,'x');
+  const L=new THREE.Vector3(),Tn=new THREE.Vector3();L[li]=1;Tn[ti]=1;
+  const e1=ctr.clone(),e2=ctr.clone();e1[li]=bb.max[li];e2[li]=bb.min[li];e1.applyMatrix4(mesh.matrixWorld);e2.applyMatrix4(mesh.matrixWorld);
+  const hand=B.RightHand.getWorldPosition(new THREE.Vector3()),hilt=e1.distanceTo(hand)<e2.distanceTo(hand)?e1:e2,tip=hilt===e1?e2:e1;
+  const cur=tip.clone().sub(hilt).normalize(),want=new THREE.Vector3(.42,-.9,-.08).normalize();
+  const q=new THREE.Quaternion().setFromUnitVectors(cur,want);
+  const flat=Tn.clone().transformDirection(mesh.matrixWorld).applyQuaternion(q);flat.addScaledVector(want,-flat.dot(want)).normalize();
+  const fz=new THREE.Vector3(0,0,1).addScaledVector(want,-want.z).normalize();const ang=Math.atan2(new THREE.Vector3().crossVectors(flat,fz).dot(want),flat.dot(fz));
+  q.premultiply(new THREE.Quaternion().setFromAxisAngle(want,ang));
+  const wq=sw.getWorldQuaternion(new THREE.Quaternion()).premultiply(q),wp=sw.getWorldPosition(new THREE.Vector3());
+  const mid=hilt.clone().add(tip).multiplyScalar(.5),off=wp.clone().sub(mid).applyQuaternion(q);
+  const back=B.Spine2.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,-.08,-.2));
+  sw.position.copy(sw.parent.worldToLocal(back.add(off)));sw.quaternion.copy(sw.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wq));
+  B.Spine2.attach(sw);HERO.sword=sw}
 
 function play(n,fade=.2){const a=HERO.act[n];if(!a||HERO.state===n)return;const prev=cur;HERO.state=n;cur=a;
-  a.enabled=true;a.reset();a.setEffectiveTimeScale(1);a.setEffectiveWeight(1);a.play();if(prev&&fade>0)prev.crossFadeTo(a,fade,false);else if(prev)prev.stop()}
+  a.enabled=true;a.reset();if(n==='jumpStart'&&HERO.mocap)a.time=.03;a.setEffectiveTimeScale(1);a.setEffectiveWeight(1);a.play();if(prev&&fade>0)prev.crossFadeTo(a,fade,false);else if(prev)prev.stop()}
 
 /* ---------- each frame ---------- */
 const last={x:0,y:0,z:0},rf={p:new THREE.Vector3(),q:new THREE.Quaternion()},qY=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
@@ -127,22 +150,31 @@ export function updateHero(dt){if(!HERO.ready)return;
   else if(gear.glide){st='glide';tx=.08}
   else if(pl.swim){const deep=pl.y<(pl.surf??.35)-.55;
     if(gear.scoot){st='scoot';tx=clamp(1.38-pl.pitch,.3,2.6);yOff=-.12}
+    else if(HERO.mocap){/* the captured swim and tread are placed relative to the water line */
+      anchor='water';st=moving?'swim':'tread';if(deep){tx=moving?clamp(-pl.pitch,-1.3,1.3):0;yOff=pl.y-(pl.surf??.35)+(moving?-.1:-.1)}}
     else if(deep){st=moving?'dive':'tread';tx=moving?clamp(1.4-pl.pitch,.25,2.7):.15;yOff=moving?-.25:0}
     else{st=moving?'swim':'tread';tx=moving?1.2:.1;yOff=moving?-.22:0}}
-  else{if(pl.ground&&!wasGround&&air>.55)HERO.landT=.32;
+  else{if(pl.ground&&!wasGround&&air>.55){const big=air>1.1;HERO.landT=moving?.18:big?.6:.3;HERO.landTs=big?1.6:2.4}
     if(!pl.ground&&wasGround&&vy>2.5)jumpT=0;wasGround=pl.ground;
     if(!pl.ground)air+=dt;else air=0;jumpT+=dt;
-    if(jumpT<.75)st='jump';else if(!pl.ground&&air>.22)st='fall';
+    const M=HERO.mocap;
+    if(jumpT<(M?.45:.75))st=M?'jumpStart':'jump';else if(!pl.ground&&air>.22)st=M&&air<1.4?'jumpLoop':'fall';
     else if(HERO.landT>0){HERO.landT-=dt;st='land'}
-    else if(moving)st=spd<2.6?'walk':'run'}
-  play(st,st==='land'||st==='jump'?.1:.22);
+    else if(moving)st=!M?(spd<2.6?'walk':'run'):spd<2.4?'walk':spd<7?'jog':'sprint'}
+  play(st,/^(land|jump|jumpStart)$/.test(st)?.1:st==='jumpLoop'?.25:.22);
   /* match the stride to the ground speed */
-  if(cur){let ts=1;if(st==='walk')ts=clamp(spd/1.5,.6,1.8);else if(st==='run')ts=clamp(spd/4.4,.85,1.75);else if(st==='swim'||st==='dive')ts=clamp(spd/2.2,.7,1.6);else if(st==='scoot')ts=clamp(spd/8,.6,2.2);
-    if(first&&(st==='walk'||st==='run')){const fw=-Math.sin(pl.yaw)*vx-Math.cos(pl.yaw)*vz;if(fw<-.5)ts=-ts}cur.setEffectiveTimeScale(ts)}
+  if(cur){let ts=1;const V=HERO.speed||{};if(st==='walk')ts=clamp(spd/(V.walk||1.5),.6,HERO.mocap?2.1:1.8);else if(st==='run')ts=clamp(spd/4.4,.85,1.75);
+    else if(st==='jog')ts=clamp(spd/(V.jog||6.2),.78,1.25);else if(st==='sprint')ts=clamp(spd/(V.sprint||9.6),.75,1.3);else if(st==='land')ts=HERO.landTs||1.6;else if(st==='jumpStart')ts=1.3;else if(st==='swim'||st==='dive')ts=clamp(spd/(HERO.mocap?(V.swim||2.5):2.2),.7,1.6);else if(st==='scoot')ts=clamp(spd/8,.6,2.2);
+    if(first&&/^(walk|run|jog|sprint)$/.test(st)){const fw=-Math.sin(pl.yaw)*vx-Math.cos(pl.yaw)*vz;if(fw<-.5)ts=-ts}cur.setEffectiveTimeScale(ts)}
   mixer.update(dt);
   /* place the body */
   tiltX+=(tx-tiltX)*Math.min(1,dt*5);
   if(anchor==='seat'&&riderFrame(rf.p,rf.q)){holder.position.copy(rf.p);holder.quaternion.copy(rf.q).multiply(qY);tilt.rotation.set(0,0,0);tilt.position.set(0,0,0);model.position.set(-hipsRest.x,-hipsRest.y,-hipsRest.z)}
+  else if(anchor==='water'){holder.position.set(pl.x,(pl.surf??.35)-.35+yOff,pl.z);holder.quaternion.setFromAxisAngle(_a.set(0,1,0),face);
+    tilt.rotation.set(tiltX,0,0);tilt.position.set(0,0,0);model.position.set(-eyeRest.x,0,-eyeRest.z);
+    /* first person in the water: slide the body so his head sits just behind and below the camera, wherever the stroke puts it */
+    if(first){holder.updateMatrixWorld(true);headBone.getWorldPosition(_c);const fx=-Math.sin(pl.yaw),fz=-Math.cos(pl.yaw);
+      holder.position.x+=pl.x-fx*.28-_c.x;holder.position.y+=pl.y-.18-_c.y;holder.position.z+=pl.z-fz*.28-_c.z}}
   else{holder.position.set(pl.x,pl.y+yOff,pl.z);holder.quaternion.setFromAxisAngle(_a.set(0,1,0),face);
     tilt.rotation.set(tiltX,0,gear.glide?-gear.bank*.6:0);
     /* in first person the body sits a hand's width behind the eye so the camera never looks out through the neck */
