@@ -2,11 +2,13 @@
    windows, doors, spires, lanterns and flags. Downloaded only when you come near, then built a few pieces per
    frame so the game never stutters (see castle.js). Everything is in the castle's local frame (castleplan.js). */
 import * as THREE from 'three';
-import {MOBILE} from './util.js';
-import {TIME} from './scene.js';
+import {MOBILE,vn} from './util.js';
+import {TIME,FOG,FOGD,GLNOISE,W} from './scene.js';
 import {merge} from './helpers.js';
-import {BASTION,BASTION_TOWERS,BUILDINGS,FOUNTAIN,GATE,GATEHOUSE,RAMP,WALL,bounds,FLYING,ARCADE} from './castleplan.js';
+import {BASTION,BASTION_TOWERS,BUILDINGS,FOUNTAIN,GATE,GATEHOUSE,RAMP,WALL,bounds,FLYING,ARCADE,rampY} from './castleplan.js';
 import {PAL,SAND,BAST,TRIM,slate,Bx,Cy,Cone,gable,gableEnds} from './castle.js';
+import {triUV} from './castletex.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 let seed=777;const R=()=>{seed=seed*16807%2147483647;return (seed-1)/2147483646};
 const LO=MOBILE;
@@ -31,13 +33,38 @@ function lancet(B,M,u,v,w,h,lit){const g=new THREE.BufferGeometry(),a=h-w/2,W=.0
 function rose(B,M,u,v,r){const g=new THREE.CircleGeometry(r,LO?10:18).translate(u,v,.06);B.lit.push([on(M,g),glassCol]);
   const ring=new THREE.TorusGeometry(r+.12,.16,4,LO?10:18).translate(u,v,.08);B.s.push([on(M,ring),TRIM])}
 /* shut double door under a pointed arch, with a step and two lanterns */
-function doorway(B,M,u,w,h){const a=h-w/2;B.s.push([on(M,Bx(w,a,.16,u,a/2,.06)),WOOD]);
+/* every door stands on a landing 0.9 m up, reached by four steps, with a statue in a niche either side */
+export const STEP={rise:.225,n:4,tread:.38,land:.9};
+function doorway(B,M0,u,w,h,grand=false){const M=M0.clone().multiply(new THREE.Matrix4().makeTranslation(0,STEP.rise*STEP.n,0)),a=h-w/2,sw=w+(grand?5:1.8);
+  for(let k=1;k<=STEP.n;k++){const d=STEP.land+STEP.tread*(STEP.n-k),hh=STEP.rise*k;B.s.push([on(M0,Bx(sw,hh,d,u,hh/2,d/2)),TRIM])}
+  if(grand)for(const s2 of[-1,1]){const d=STEP.land+STEP.tread*STEP.n;B.s.push([on(M0,Bx(.5,1.9,d,u+s2*(sw/2+.25),.95,d/2)),SAND],[on(M0,Bx(.62,.18,d+.1,u+s2*(sw/2+.25),1.95,d/2)),TRIM]);
+    statue(B,new THREE.Vector3(u+s2*(sw/2+.25),2.05,d-.4).applyMatrix4(M0),M0,0,.85,s2>0?2:0)}
+  if(!grand&&!LO)for(const s2 of[-1,1]){const nu=u+s2*(w/2+1.75);niche(B,M0,nu,1.05,1.25,3.1);B.s.push([on(M0,Bx(.8,1,.7,nu,.5,.38)),TRIM]);statue(B,new THREE.Vector3(nu,1,.42).applyMatrix4(M0),M0,0,.9,(s2>0)+((u*7|0)&1))}
+  B.s.push([on(M,Bx(w,a,.16,u,a/2,.06)),WOOD]);
   const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute([u-w/2,a,.14, u+w/2,a,.14, u,h,.14],3));tg.computeVertexNormals();B.s.push([on(M,tg),WOOD]);
   for(const y of[.9,a-.9])B.s.push([on(M,Bx(w,.12,.1,u,y,.2)),IRON]);B.s.push([on(M,Bx(.06,a,.1,u,a/2,.2)),IRON]);
   for(const s of[-1,1])B.s.push([on(M,Bx(.42,a,.4,u+s*(w/2+.21),a/2,.14)),TRIM]);
   const L=(w/2+.42)*1.42;for(const s of[-1,1]){const b=new THREE.BoxGeometry(L,.34,.4);b.rotateZ(-s*Math.PI/4);b.translate(u+s*w/4,a+w/4+.1,.14);B.s.push([on(M,b),TRIM])}
-  B.s.push([on(M,Bx(w+2,.3,1.4,u,.15,.7)),TRIM]);
   for(const s of[-1,1])lamp(B,M,u+s*(w/2+.9),a+.2,.45)}
+
+/* a robed stone figure on a small base: one holds a staff, one a book, one rests on a sword */
+const MARBLE=(x,y,z,nx,ny,nz,c)=>{c.set('#e2dbcd').lerp(cM.set('#b3aa98'),vn(x*2.1+z*1.7,y*2.3)*.55);if(ny<-.3)c.multiplyScalar(.82)};const cM=new THREE.Color();
+function statue(B,pos,M,_,s=1,pose=0){const P=[],seg=LO?6:9;
+  P.push(new THREE.CylinderGeometry(.24,.43,1.25,seg).translate(0,.62,0),new THREE.CylinderGeometry(.25,.24,.58,seg).translate(0,1.52,0),new THREE.BoxGeometry(.64,.17,.3).translate(0,1.8,0),
+    new THREE.CylinderGeometry(.07,.08,.12,6).translate(0,1.94,0),new THREE.SphereGeometry(.135,seg,6).translate(0,2.08,0),new THREE.BoxGeometry(.5,.12,.5).translate(0,.06,0));
+  if(pose===0){P.push(new THREE.BoxGeometry(.12,.62,.13).rotateZ(.12).translate(.34,1.48,0),new THREE.BoxGeometry(.12,.6,.13).rotateZ(-2.5).translate(-.42,1.95,.05),new THREE.CylinderGeometry(.025,.025,2.3,4).translate(-.56,1.25,.08))}
+  else if(pose===1){P.push(new THREE.BoxGeometry(.5,.12,.22).translate(0,1.42,.2),new THREE.BoxGeometry(.26,.32,.07).rotateX(-.4).translate(0,1.55,.3),new THREE.BoxGeometry(.3,.08,.3).translate(0,2.2,0))}
+  else{P.push(new THREE.BoxGeometry(.07,1.15,.03).translate(0,.88,.3),new THREE.BoxGeometry(.36,.05,.06).translate(0,1.47,.3),new THREE.BoxGeometry(.3,.13,.16).translate(0,1.55,.25),new THREE.ConeGeometry(.15,.22,seg).translate(0,2.24,0))}
+  /* face the same way as the wall it stands at */
+  const e=new THREE.Vector3(0,0,1).transformDirection(M),yaw=Math.atan2(e.x,e.z);for(const g of P)B.s.push([g.scale(s,s,s).rotateY(yaw).translate(pos.x,pos.y,pos.z),MARBLE])}
+/* a shallow pointed niche: a darker recess with a moulded hood and a shelf */
+function niche(B,M,u,v,w,h){const a=h-w/2;B.s.push([on(M,Bx(w,a,.04,u,v+a/2,.03)),'#7a6f60']);const t=new THREE.BufferGeometry();t.setAttribute('position',new THREE.Float32BufferAttribute([u-w/2,v+a,.05, u+w/2,v+a,.05, u,v+h,.05],3));t.computeVertexNormals();B.s.push([on(M,t),'#7a6f60']);
+  const L=(w/2+.16)*1.42;for(const s of[-1,1]){const b=new THREE.BoxGeometry(L,.16,.2);b.rotateZ(-s*Math.PI/4);b.translate(u+s*w/4,v+a+w/4+.06,.1);B.s.push([on(M,b),TRIM])}
+  for(const s of[-1,1])B.s.push([on(M,Bx(.14,a,.18,u+s*(w/2+.07),v+a/2,.09)),TRIM]);B.s.push([on(M,Bx(w+.4,.2,.5,u,v-.1,.25)),TRIM])}
+/* corner stones: alternately long and short blocks standing proud at a building's corners */
+function quoins(B,x,z,sx,sz,h){if(LO)return;for(let y=1,k=0;y<h-.6;y+=.56,k++){const l=k%2?.9:.5;B.s.push([Bx(l,.5,.1,x-sx*l/2,y+.25,z+sz*.05),TRIM],[Bx(.1,.5,k%2?.5:.9,x+sx*.05,y+.25,z-sz*(k%2?.25:.45)),TRIM])}}
+/* a band of little pointed arches under the cornice */
+function frieze(B,M,u0,u1,y){if(LO)return;for(let u=u0+.6;u<u1-.5;u+=1.1){for(const s of[-1,1]){const b=new THREE.BoxGeometry(.5,.09,.1);b.rotateZ(-s*.9);b.translate(u+s*.17,y,.06);B.s.push([on(M,b),TRIM])}B.s.push([on(M,Bx(.09,.5,.1,u-.55,y-.3,.06)),TRIM])}}
 function lamp(B,M,u,v,w){B.s.push([on(M,Bx(.08,.08,w,u,v-.05,w/2)),IRON],[on(M,Bx(.32,.06,.32,u,v+.3,w)),IRON],[on(M,Bx(.32,.06,.32,u,v-.28,w)),IRON]);B.lamp.push([on(M,Bx(.24,.5,.24,u,v,w)),'#ffd394'])}
 /* battlements along a face: a parapet and merlons, from u0 to u1 at height y */
 function merlons(B,M,u0,u1,y,col,th=.6,step=2.1){const L=u1-u0;B.s.push([on(M,Bx(L,1.05,th,(u0+u1)/2,y+.52,-th/2)),col]);
@@ -85,7 +112,7 @@ function tasks(B){const T=[];
     for(let i=-5;i<=5;i++)B.s.push([on(M,Bx(.1,2.2,.1,i*w/5.5,GATE.h-.6,-.9)),IRON]);for(let k=0;k<2;k++)B.s.push([on(M,Bx(GATE.w,.1,.1,0,GATE.h-.2-k*.9,-.9)),IRON]);
     for(const s of[-1,1])B.s.push([Bx(2.5,GATE.h-.9,.2,GATE.x+.2,(GATE.h-.9)/2,s*(w-.25)),WOOD]);
     merlons(B,faceM(GATE.x,0,-1,0,1.4),-GATE.w/2-.2,GATE.w/2+.2,11,BAST,.6,1.6);
-    for(const s of[-1,1])lamp(B,M,s*(w+1.2),4.3,.5);});
+    for(const s of[-1,1]){lamp(B,M,s*(w+1.2),4.3,.5);niche(B,M,s*1.9,6.4,1.15,2.8);statue(B,new THREE.Vector3(s*1.9,6.5,.42).applyMatrix4(M),M,0,.95,2)}});
   /* the ramp up to the gate: paving edged with low walls, and an outer gate at its foot */
   T.push(()=>{const dx=RAMP.x0-RAMP.x1,dy=-RAMP.y1,L=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),mx=(RAMP.x0+RAMP.x1)/2,my=RAMP.y1/2;
     for(const s of[-1,1]){const b=new THREE.BoxGeometry(L,7,.6);b.translate(0,-2.6,0);b.rotateZ(ang);b.translate(mx,my,s*(RAMP.w/2+.3));B.s.push([b,BAST]);
@@ -94,9 +121,19 @@ function tasks(B){const T=[];
       lamp(B,faceM(RAMP.x1,s*(RAMP.w/2+.8),-1,0,.65),0,RAMP.y1+3.3,.3)}
     B.s.push([Bx(1.5,1.1,RAMP.w+2.9,RAMP.x1,RAMP.y1+4.5,0),BAST])});
   /* the fountain in the courtyard */
+  /* the fountain: a basin, a pedestal with a bowl that spills a curtain of water, a figure on top, and four arcing jets */
   T.push(()=>{const {x,z,r}=FOUNTAIN,s=LO?14:24;B.s.push([Cy(r,r,.75,x,0,z,s,true),TRIM],[Cy(r-.35,r-.35,.75,x,0,z,s,true),TRIM],[new THREE.RingGeometry(r-.35,r,s).rotateX(-Math.PI/2).translate(x,.75,z),TRIM],
-      [Cy(.45,.35,2.2,x,0,z,10),TRIM],[Cy(.4,1.3,.5,x,2,z,14),TRIM],[Cy(.25,.18,1,x,2.5,z,8),TRIM]);
-    B.dark.push([new THREE.CircleGeometry(r-.35,s).rotateX(-Math.PI/2).translate(x,.6,z),'#4f8fa3'],[new THREE.CircleGeometry(1.15,12).rotateX(-Math.PI/2).translate(x,2.45,z),'#5b9ab0'])});
+      [Cy(r+.2,r+.2,.18,x,0,z,s),TRIM],[Cy(.45,.35,2.2,x,0,z,10),TRIM],[Cy(.4,1.3,.5,x,2,z,14),TRIM],[Cy(1.32,1.3,.14,x,2.5,z,14),TRIM],[Cy(.28,.2,.5,x,2.5,z,8),TRIM]);
+    statue(B,new THREE.Vector3(x,3,z),new THREE.Matrix4().makeRotationY(-.6),0,.62,1);
+    for(let i=0;i<4;i++){const a=i/4*6.2832+.4;B.s.push([new THREE.SphereGeometry(.22,8,6).scale(1,.8,1.3).rotateY(-a).translate(x+Math.cos(a)*(r-.15),.95,z+Math.sin(a)*(r-.15)),TRIM])}
+    B.fx.push(waterMesh(new THREE.CircleGeometry(r-.35,s).rotateX(-Math.PI/2).translate(x,.62,z),'pool'),waterMesh(new THREE.CylinderGeometry(1.3,1.75,1.9,s,1,true).translate(x,1.55,z),'fall'));
+    for(let i=0;i<4;i++){const a=i/4*6.2832+.4,c=Math.cos(a),sn=Math.sin(a),p0=new THREE.Vector3(x+c*(r-.6),.95,z+sn*(r-.6)),p2=new THREE.Vector3(x+c*.6,.62,z+sn*.6),p1=new THREE.Vector3(x+c*(r*.55),2.3,z+sn*(r*.55));
+      B.fx.push(waterMesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p0,p1,p2),LO?8:16,.06,5,false),'jet'))}
+    /* flagstones over the courtyard and up the ramp */
+    const sh=new THREE.Shape(BASTION.map(([bx,bz])=>new THREE.Vector2(bx,-bz)));B.pave.push(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2).translate(0,.05,0));
+    const n=24;for(let i=0;i<n;i++){const xa=RAMP.x1+(RAMP.x0-2-RAMP.x1)*i/n,xb=RAMP.x1+(RAMP.x0-2-RAMP.x1)*(i+1)/n,ya=rampY(xa)+.06,yb=rampY(xb)+.06,w=RAMP.w/2,g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute([xa,ya,-w, xa,ya,w, xb,yb,w, xa,ya,-w, xb,yb,w, xb,yb,-w],3));g.computeVertexNormals();B.pave.push(g)}
+    B.pave.push(new THREE.PlaneGeometry(GATE.w+.4,4.6).rotateX(-Math.PI/2).translate(GATE.x-.6,.06,0))});
   for(const b of BUILDINGS)T.push(...building(B,b));
   return T}
 
@@ -107,19 +144,22 @@ function building(B,b){const T=[],bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z
       B.s.push([Bx(2*hx,b.h,t,cx,b.h/2,bb.z0+t/2),SAND],[Bx(2*hx,b.h,t,cx,b.h/2,bb.z1-t/2),SAND],[Bx(t,b.h,2*hz-2*t,bb.x0+t/2,b.h/2,cz),SAND],[Bx(t,b.h,2*hz-2*t,bb.x1-t/2,b.h/2,cz),SAND]);
       B.s.push([Bx(2*hx+.5,1,2*hz+.5,cx,.5,cz),BAST]);
       for(let k=1;k<b.floors;k++)if(b.kind==='hall'||k%2===0)B.s.push([Bx(2*hx+.3,.28,2*hz+.3,cx,k*fh,cz),TRIM]);
-      B.s.push([Bx(2*hx+.6,.45,2*hz+.6,cx,b.h-.2,cz),TRIM])});
+      B.s.push([Bx(2*hx+.6,.45,2*hz+.6,cx,b.h-.2,cz),TRIM]);
+      for(const [x,z,sx,sz] of [[bb.x0,bb.z0,-1,-1],[bb.x1,bb.z0,1,-1],[bb.x0,bb.z1,-1,1],[bb.x1,bb.z1,1,1]])quoins(B,x,z,sx,sz,b.h-.6)});
     /* windows and the door on each face */
     for(const k in sides)T.push(()=>{const [nx,nz,off,half]=sides[k],M=faceM(cx,cz,nx,nz,off),door=b.door.side===k;
       const tall=b.id==='chapel',bt=b.buttress&&(nz!==0);
       /* u runs along (nz,-nx), so a door offset along the wall maps to u like this */
-      const du=door?(nz!==0?(b.door.at||0)*nz:-(b.door.at||0)*nx):1e9;if(door)doorway(B,M,du,b.door.w,b.door.h);
+      const du=door?(nz!==0?(b.door.at||0)*nz:-(b.door.at||0)*nx):1e9;if(door)doorway(B,M,du,b.door.w,b.door.h,b.id==='chapel');
+      frieze(B,M,-half,half,b.h-1.05);
       if(k==='+x'&&(b.apse||b.id==='palace'))return;
       if(tall){if(bt){const n=Math.floor(half*2/4);for(let i=0;i<=n;i++){const u=-half+i*(2*half/n);B.s.push([on(M,Bx(.9,b.h*.82,1.3,u,b.h*.41,.65)),SAND],[on(M,Bx(.95,.4,1.45,u,b.h*.82,.6)),TRIM]);{const q=new THREE.Vector3(u,b.h*.82+.2,.65).applyMatrix4(M);pinnacle(B,q.x,q.y,q.z,.9)}
             if(i<n){const um=u+half/n;lancet(B,M,um,3.2,1.7,7.2,R()<.8)}}}
-        else if(door){rose(B,M,du,b.door.h+3,2.2);for(const sd of[-1,1]){const bx=new THREE.BoxGeometry(3.4,.35,.4);bx.rotateZ(-sd*.85);bx.translate(du+sd*1.05,b.door.h+.9,.35);B.s.push([on(M,bx),TRIM])}{const q=new THREE.Vector3(du,b.door.h+2.2,.35).applyMatrix4(M);finial(B,q.x,q.y,q.z,.7)}}else lancet(B,M,0,3.2,1.7,7.2,true);return}
+        else if(door){rose(B,M,du,b.door.h+3.9,2.2);for(const sd of[-1,1]){const bx=new THREE.BoxGeometry(3.4,.35,.4);bx.rotateZ(-sd*.85);bx.translate(du+sd*1.05,b.door.h+1.8,.35);B.s.push([on(M,bx),TRIM])}{const q=new THREE.Vector3(du,b.door.h+3.1,.35).applyMatrix4(M);finial(B,q.x,q.y,q.z,.7)}}else lancet(B,M,0,3.2,1.7,7.2,true);return}
       const step=b.kind==='tower'?(2*half>8?3.2:7):3.7,n=Math.max(1,Math.floor((2*half-1.6)/step));
-      for(let f=0;f<b.floors;f++){if(b.kind==='tower'&&f===0)continue;for(let i=0;i<n;i++){const u=-half+.8+(i+.5)*(2*half-1.6)/n;if(Math.abs(u-du)<b.door.w/2+1.2&&f<1)continue;
-          const w=b.kind==='tower'?1:1.25,h=Math.min(fh*.55,2.7);lancet(B,M,u,f*fh+fh*.3,w,h,R()<.62)}}});
+      for(let f=0;f<b.floors;f++){if(b.kind==='tower'&&f===0)continue;for(let i=0;i<n;i++){const u=-half+.8+(i+.5)*(2*half-1.6)/n;if(Math.abs(u-du)<b.door.w/2+(b.id==='chapel'?4:2.8)&&f<1)continue;
+          const w=b.kind==='tower'?1:1.25,h=Math.min(fh*.55,2.7);lancet(B,M,u,f*fh+fh*.3,w,h,R()<.62);
+          if(b.kind==='hall'&&f===1&&nz!==0&&i%2===1&&i<n-1&&!LO){const um=u+(2*half-1.6)/n/2;niche(B,M,um,f*fh+.5,1.05,2.6);statue(B,new THREE.Vector3(um,f*fh+.6,.38).applyMatrix4(M),M,0,.78,i%3)}}}});
     T.push(()=>{if(b.kind==='hall'){const alongX=hx>=hz||b.apse;B.s.push([gable(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,alongX,.6),slate],[gableEnds(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,alongX),SAND]);
         B.s.push([alongX?Bx(2*hx+1.4,.3,.3,cx,b.h+b.roof+.05,cz):Bx(.3,.3,2*hz+1.4,cx,b.h+b.roof+.05,cz),'#3d4554']);
         if(alongX)cresting(B,bb.x0-.4,bb.x1+.4,b.h+b.roof+.2,cz);
@@ -172,19 +212,33 @@ function building(B,b){const T=[],bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z
       if(b.flag)flag(B,b.x,b.h+b.roof+2.6,b.z,1)})}
   return T}
 
+/* moving water for the fountain: a rippling pool, a falling curtain, and jets that flow along their arc */
+function waterMesh(g,kind){const m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:kind==='pool'?THREE.FrontSide:THREE.DoubleSide,
+  uniforms:{uTime:TIME,uDen:FOGD,uFog:{value:FOG},uNight:W.night,uK:{value:kind==='pool'?0:kind==='fall'?1:2}},
+  vertexShader:`varying vec2 vUv;varying vec3 vWP;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform float uTime,uDen,uNight,uK;uniform vec3 uFog;varying vec2 vUv;varying vec3 vWP;${GLNOISE}
+    void main(){float a;vec3 c;
+      if(uK<.5){float r=length(vUv-.5)*2.;float rip=.5+.5*sin(r*28.-uTime*5.);float n=nz(vWP.xz*3.+uTime*.6);c=mix(vec3(.18,.42,.48),vec3(.75,.9,.95),rip*.35+n*.25+smoothstep(.75,1.,r)*.3);a=.82;}
+      else if(uK<1.5){float s=nz(vec2(vUv.x*60.,vUv.y*6.+uTime*4.))*.6+nz(vec2(vUv.x*140.,vUv.y*14.+uTime*7.))*.4;c=mix(vec3(.55,.75,.82),vec3(.95,.98,1.),s);a=(.25+.45*s)*smoothstep(0.,.12,vUv.y)*smoothstep(1.,.9,vUv.y);}
+      else{float s=nz(vec2(vUv.y*8.,vUv.x*30.-uTime*6.));c=mix(vec3(.6,.8,.88),vec3(1.),s);a=.45+.35*s;}
+      c*=mix(1.,.3,uNight);float d=length(cameraPosition-vWP),f=1.-exp(-pow(uDen*d,2.));gl_FragColor=vec4(mix(c,uFog,f),a);}`}));m.renderOrder=3;return m}
+
 /* ---------- builder: runs the tasks a few milliseconds per frame, then merges them into a handful of meshes ---------- */
-export function makeBuilder(M){const B={s:[],lit:[],dark:[],lamp:[],flag:[]},group=new THREE.Group(),list=tasks(B);let i=0,phase=0;
+export function makeBuilder(M){const B={s:[],lit:[],dark:[],lamp:[],flag:[],fx:[],pave:[]},group=new THREE.Group(),list=tasks(B);let i=0,phase=0;
   const flagMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   flagMat.onBeforeCompile=sh=>{sh.uniforms.uTime=TIME;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n float fu=clamp(uv.x,0.,1.);transformed.z+=sin(uTime*4.+uv.x*6.+position.x)*.35*fu;transformed.y-=fu*fu*.25;')};
   flagMat.customProgramCacheKey=()=>'castleflag';
-  const add=(parts,mat,shadow,name)=>{if(!parts.length)return;const m=new THREE.Mesh(merge(parts),mat);m.castShadow=!!shadow;m.receiveShadow=true;m.name=name;group.add(m);return m};
+  const add=(parts,mat,shadow,name,uv)=>{if(!parts.length)return;const g=merge(parts);if(uv)triUV(g,uv);const m=new THREE.Mesh(g,mat);m.castShadow=!!shadow;m.receiveShadow=true;m.name=name;group.add(m);return m};
+  const kind=p=>p[1]===slate?'roof':(p[1]===SAND||p[1]===BAST)?'stone':'trim';
   const self={group,done:false,ms:0,frames:0,
     step(ms){const t0=performance.now();self.frames++;
       while(performance.now()-t0<ms){
         if(phase===0){if(i<list.length){list[i++]();continue}phase=1;continue}
         /* merge the stone in batches so no single frame does too much */
-        if(phase===1){const chunk=B.s.splice(0,LO?260:380);add(chunk,M.stone,true,'stone');if(!B.s.length)phase=2;continue}
-        if(phase===2){add(B.lit,M.lit,false,'lit');add(B.dark,M.dark,false,'dark');add(B.flag,flagMat,true,'flags');group.userData.lamps=add(B.lamp,M.lamp,false,'lamps');
+        if(phase===1){const chunk=B.s.splice(0,LO?260:380);add(chunk.filter(p=>kind(p)==='stone'),M.stone,true,'stone',4);add(chunk.filter(p=>kind(p)==='roof'),M.roof,true,'roof',3);add(chunk.filter(p=>kind(p)==='trim'),M.trim,true,'trim');if(!B.s.length)phase=2;continue}
+        if(phase===2){for(const m of B.fx)group.add(m);
+          if(B.pave.length){const pm=new THREE.Mesh(triUV(mergeGeometries(B.pave.map(g=>g.index?g.toNonIndexed():g).map(g=>{g.deleteAttribute('uv');return g})),3),M.pave);pm.receiveShadow=true;pm.name='paving';group.add(pm)}
+          add(B.lit,M.lit,false,'lit');add(B.dark,M.dark,false,'dark');add(B.flag,flagMat,true,'flags');group.userData.lamps=add(B.lamp,M.lamp,false,'lamps');
           let tri=0;group.traverse(o=>{if(o.geometry)tri+=o.geometry.attributes.position.count/3});group.userData.tris=tri;self.done=true;self.ms+=performance.now()-t0;group.userData.buildMs=Math.round(self.ms);group.userData.frames=self.frames;return}}
       self.ms+=performance.now()-t0}};
   return self}

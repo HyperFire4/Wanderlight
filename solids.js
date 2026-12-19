@@ -19,6 +19,8 @@ const isleBottom=(s,d,r,th)=>s.bot?s.bot(Math.min(1,d/r),th):s.yTop-1.5-s.depth*
 /* box: centre (x,z), half sizes hx,hz turned by yaw, from y0 to y1. Walls, towers, doors and roofs of the castle.
    Each box may carry an id (for example a door that a later update can open with removeSolid). */
 export function addBox(x,z,y0,y1,hx,hz,yaw=0,id=null){const c=Math.cos(yaw),s=Math.sin(yaw),b={k:'box',x,z,y0,y1,hx,hz,c,s,id,br:Math.hypot(hx,hz)+1};SOLIDS.push(b);index(b);return b}
+/* upright cylinder: round towers, bastion towers, the fountain basin */
+export function addCyl(x,z,y0,y1,r){const b={k:'cyl',x,z,y0,y1,r,br:r+1};SOLIDS.push(b);index(b);return b}
 export function removeSolid(b){const i=SOLIDS.indexOf(b);if(i>=0)SOLIDS.splice(i,1);for(const l of CELLS.values()){const j=l.indexOf(b);if(j>=0)l.splice(j,1)}}
 const boxLocal=(s,x,z)=>{const dx=x-s.x,dz=z-s.z;return [dx*s.c+dz*s.s,-dx*s.s+dz*s.c]};
 
@@ -37,6 +39,7 @@ export function surfaceBelow(x,z,y){let best=-Infinity;
     else if(s.k==='isle'){const r=s.R(Math.atan2(dz,dx));if(d<r){const t=s.top(x,z);if(t<=y&&t>best)best=t}}
     else if(s.k==='box'){const [lx,lz]=boxLocal(s,x,z);if(Math.abs(lx)<s.hx&&Math.abs(lz)<s.hz&&s.y1<=y&&s.y1>best)best=s.y1}
     else if(s.k==='obb'){const t=obbTop(s,x,z);if(t<=y&&t>best)best=t}
+    else if(s.k==='cyl'){if(d<s.r&&s.y1<=y&&s.y1>best)best=s.y1}
     else{if(d<s.r){const t=s.y+Math.sqrt(s.r*s.r-d*d);if(t<=y&&t>best)best=t}}}
   return best}
 
@@ -55,6 +58,8 @@ export function pushOut(p,rad){let hit=false;
       const under=p.y+Math.max(.3,rad*.6)-s.y0;
       if(p.y<s.y0&&under<Math.min(ox,oz)){p.y=s.y0-Math.max(.3,rad*.6);if(p.vy>0)p.vy=0}
       else{let qx=0,qz=0;if(ox<oz)qx=Math.sign(lx||1)*ox;else qz=Math.sign(lz||1)*oz;p.x+=qx*s.c-qz*s.s;p.z+=qx*s.s+qz*s.c}hit=true}
+    else if(s.k==='cyl'){if(s.y1<=p.y-Math.max(1.1,rad)||s.y0>=p.y+Math.max(.3,rad*.6))continue;const pen=s.r+rad-d;if(pen<=0)continue;
+      const under=p.y+Math.max(.3,rad*.6)-s.y0;if(p.y<s.y0&&under<pen){p.y=s.y0-Math.max(.3,rad*.6);if(p.vy>0)p.vy=0}else{const k=d>1e-4?1/d:0;p.x+=(d>1e-4?dx*k:1)*pen;p.z+=dz*k*pen}hit=true}
     else if(s.k==='obb'){const ox=p.x-s.x,oy=p.y-s.y,oz=p.z-s.z;let best=1e9,bi=-1,bs=1;
       for(let i=0;i<3;i++){const a=s.a[i],l=ox*a[0]+oy*a[1]+oz*a[2],pen=s.h[i]+rad-Math.abs(l);if(pen<=0){bi=-2;break}if(pen<best){best=pen;bi=i;bs=l<0?-1:1}}
       if(bi<0)continue;const a=s.a[bi];if(a[1]*bs>.6&&best<rad+1.8)continue;   // standing on top is handled by surfaceBelow

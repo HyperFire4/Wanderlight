@@ -32,6 +32,7 @@ import {groundH} from './terrain.js';
 import {WORLD_R} from './island.js';
 import {updateCastle} from './castle.js';
 import {updateAmbience} from './ambience.js';
+import {checkDoors} from './interiors.js';
 import {gear,glideStep,canGlide,openGlider,closeGlider,fallHint,updateGear} from './gear.js';
 
 export function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
@@ -97,7 +98,7 @@ export function frame(){
   /* test hook: a fixed camera for screenshots (window.__cam=[x,y,z, lookX,lookY,lookZ]) */
   if(window.__cam){const c=window.__cam;camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5])}
   if(!started&&STATE.ready)cinematic(T);
-  updateGear(dt,T);updateCastle(dt);
+  updateGear(dt,T);updateCastle(dt);if(!ride.on)checkDoors(dt,toast);
   sky.position.copy(camera.position);if(near)near.userData.U.uCam.value.copy(camera.position);
   if(water)water.position.set(Math.round(pl.x/4)*4,0,Math.round(pl.z/4)*4);
   const L=W.light.value;sun.position.set(pl.x+L.x*220,Math.max(L.y,.05)*220+20,pl.z+L.z*220);sun.target.position.set(pl.x,0,pl.z);

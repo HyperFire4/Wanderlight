@@ -7,8 +7,10 @@ import {FOG,FOGD,GLNOISE,TIME,W,camera,scene} from './scene.js';
 import {C,MOBILE,fbm,smooth,vn} from './util.js';
 import {GB,rock,rootClump,ribbon,fallMesh,clouds,CHARC,SLATE,TAN,TAN2,MOSS,EARTH,EARTH2,GRASS,GRASS2,VINE,VINE2} from './skyworld.js';
 import {LAMPS} from './skydecor.js';
+import {castleTextures,triUV} from './castletex.js';
 import {CHUNKS,LEAF,foliage,jit,merge,plant,sway} from './helpers.js';
 import {oakGeo,pineGeo,cypressGeo,bushGeo} from './trees.js';
+import {addBox,addCyl} from './solids.js';
 import {CASTLE,BASTION,BASTION_TOWERS,BUILDINGS,GATE,GATEHOUSE,RAMP,WALL,LAKE,RUINS,bastionDist,bounds,placeCastle,addCastleSolids,rimLocal,topLocal,toWorld} from './castleplan.js';
 
 const LOAD=360,SHOW=300,UNLOAD=470;
@@ -30,14 +32,16 @@ export function slate(x,y,z,nx,ny,nz,c){c.copy(PAL.slate).lerp(PAL.slate2,vn(x*.
 export const SAND=sandstone(PAL.sand,PAL.sand2),BAST=sandstone(PAL.bast,PAL.bast2,.8),TRIM=sandstone(PAL.trim,PAL.sand,.9);
 
 /* stone that glows warm at night, brighter near its foot, like a floodlit castle */
-export function floodMat(){const m=new THREE.MeshLambertMaterial({vertexColors:true});
+export function floodMat(o={}){const m=new THREE.MeshLambertMaterial({vertexColors:true,...o});
   m.onBeforeCompile=sh=>{sh.uniforms.uNight=W.night;
     sh.vertexShader='varying float vLy;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vLy=position.y;');
     sh.fragmentShader='uniform float uNight;varying float vLy;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.46)*uNight*(.12+.55*(1.-smoothstep(-6.,42.,vLy)));')};
-  m.customProgramCacheKey=()=>'castleflood';return m}
+  m.customProgramCacheKey=()=>'castleflood'+(o.map?'m':'')+(o.bumpMap?'b':'');return m}
 export const MAT={};
-export function mats(){if(MAT.stone)return MAT;
-  MAT.stone=floodMat();
+export function mats(){if(MAT.stone)return MAT;const T=castleTextures();
+  /* dressed stone with mortar joints, slate roofs, and plain smooth stone for trim, ledges and carving */
+  MAT.stone=floodMat({map:T.stone,bumpMap:T.stoneBump,bumpScale:MOBILE?0:1.2});MAT.roof=floodMat({map:T.slate,bumpMap:T.slate,bumpScale:MOBILE?0:.8});MAT.trim=floodMat();
+  MAT.pave=new THREE.MeshLambertMaterial({map:T.flags,bumpMap:T.flags,bumpScale:MOBILE?0:.6,color:'#e4dccd',polygonOffset:true,polygonOffsetFactor:-2});
   MAT.lit=new THREE.MeshLambertMaterial({vertexColors:true,emissive:new THREE.Color('#ffb15a'),emissiveIntensity:0});
   MAT.dark=new THREE.MeshLambertMaterial({vertexColors:true});
   MAT.lamp=new THREE.MeshBasicMaterial({color:'#ffd394'});
@@ -67,8 +71,6 @@ function proxyParts(){const P=[];const n=BASTION.length;
   P.push([Bx(3.2,11-GATE.h,GATE.w,GATE.x,(11+GATE.h)/2,0),BAST]);
   for(const b of BUILDINGS){const bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,w=bb.x1-bb.x0,d=bb.z1-bb.z0;
     const band=(x,y,z,nx,ny,nz,c)=>c.copy(PAL.sand).lerp(PAL.glass,.45);
-    if(b.kind!=='oct'&&b.kind!=='round')for(let f=b.kind==='tower'?1:0;f<b.floors;f++)if(b.id!=='chapel')P.push([Bx(w+.08,Math.min(b.h/b.floors*.45,2.2),d+.08,cx,f*b.h/b.floors+b.h/b.floors*.48,cz),band]);
-    if(b.id==='chapel')P.push([Bx(w-3,6,d+.08,cx,6.8,cz),band]);
     if(b.kind==='hall'){P.push([Bx(w,b.h,d,cx,b.h/2,cz),SAND],[gable(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof,true,.4),slate],[gableEnds(bb.x0,bb.x1,bb.z0,bb.z1,b.h,b.roof),SAND]);
       if(b.apse)P.push([Cy(d*.5,d*.5,b.h,bb.x1,0,cz,8),SAND],[Cone(d*.55,b.roof*.8,bb.x1,b.h,cz,8),slate]);
       if(b.fleche)P.push([Cone(1.2,16,cx-2,b.h+b.roof+1,cz,6),slate]);
@@ -83,6 +85,7 @@ function islandGeo(){const b=new GB(),bv=new GB(),A=MOBILE?96:144,Nr=MOBILE?26:4
   const topCol=(x,z,h,c)=>{const d=bastionDist(x,z);
     if(d<2){c.copy(PAL.pave).lerp(PAL.pave2,vn(x*.6,z*.6)*.7);if(Math.abs(Math.sin(x*1.7)*Math.sin(z*1.7))>.92)c.multiplyScalar(.9);c.lerp(GRASS,.35*smooth(.55,.75,vn(x*.12+4,z*.12)));return c}
     const onRamp=x<RAMP.x0+1&&x>RAMP.x1-1&&Math.abs(z)<RAMP.w/2+.4;if(onRamp)return c.copy(PAL.pave).lerp(PAL.pave2,vn(x*.8,z*.8));
+    {const pd=pathDist(x,z);if(pd<2.4)return c.copy(EARTH).lerp(PAL.pave2,.35+.3*vn(x*.7,z*.7)).lerp(GRASS,smooth(1.2,2.4,pd))}
     const dl=Math.hypot(x-LAKE.x,z-LAKE.z)/LAKE.r;if(dl<1.35)return dl<1?c.copy(PAL.pave2).lerp(EARTH2,.6):c.copy(PAL.sandL).lerp(EARTH,.35+.3*vn(x*.4,z*.4));
     c.copy(GRASS).lerp(GRASS2,vn(x*.05,z*.05)).lerp(MOSS,smooth(.45,.7,vn(x*.09+2,z*.09))*.55);
     if(h<-20)c.lerp(GRASS2,.25*smooth(.4,.7,vn(x*.03+9,z*.03)));
@@ -133,7 +136,8 @@ export function buildCastle(){placeCastle();addCastleSolids();const M=mats(),Y=C
   const root=new THREE.Group();root.position.set(CASTLE.x,Y,CASTLE.z);root.rotation.y=-CASTLE.yaw;scene.add(root);
   const [ig,vg]=islandGeo();const rockMat=new THREE.MeshLambertMaterial({vertexColors:true}),vineMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   const im=new THREE.Mesh(ig,rockMat);im.castShadow=im.receiveShadow=true;root.add(im);root.add(new THREE.Mesh(vg,vineMat));
-  proxy=new THREE.Mesh(merge(proxyParts()),M.stone);proxy.castShadow=proxy.receiveShadow=true;root.add(proxy);CASTLE.root=root;
+  {const pp=proxyParts();proxy=new THREE.Group();for(const [parts,mat,sz] of [[pp.filter(p=>p[1]!==slate),M.stone,4],[pp.filter(p=>p[1]===slate),M.roof,3]]){const m=new THREE.Mesh(triUV(merge(parts),sz),mat);m.castShadow=m.receiveShadow=true;proxy.add(m)}}
+  root.add(proxy);CASTLE.root=root;
   /* streams: one leaves the bastion and falls off the edge; the other runs down into the lake, and the lake spills over the edge */
   const thL=Math.atan2(LAKE.z,LAKE.x),dL=Math.hypot(LAKE.x,LAKE.z),stream=[];
   const edge0=th=>{const c=Math.cos(th),s=Math.sin(th);let r=0;while(bastionDist(c*r,s*r)<0)r+=.5;return r+2.4};
@@ -143,12 +147,12 @@ export function buildCastle(){placeCastle();addCastleSolids();const M=mats(),Y=C
   stream.push({pts:run(thL,dL+LAKE.r*.92,rimLocal(thL)*.985,14),fall:true,th:thL});
   const nearStream=(x,z)=>stream.some(st=>st.pts.some(([px,pz])=>Math.hypot(px-x,pz-z)<4.5));
   /* the forest: clumps of broadleaves and pines on the hill and lowland, clearings for the meadow, lake and ruins */
-  const n=Math.round(480*K),CH=3,cell=(x,z)=>Math.min(CH-1,Math.max(0,Math.floor((x+155)/310*CH)))*CH+Math.min(CH-1,Math.max(0,Math.floor((z+128)/256*CH)));
+  const n=Math.round(250*K),CH=3,cell=(x,z)=>Math.min(CH-1,Math.max(0,Math.floor((x+178)/356*CH)))*CH+Math.min(CH-1,Math.max(0,Math.floor((z+145)/290*CH)));
   const P=[...Array(CH*CH)].map(()=>[[],[],[],[]]);
   for(let i=0,t=0;i<n&&t<n*8;t++){const th=R()*6.2832,u=Math.sqrt(R()),rim=rimLocal(th),x=Math.cos(th)*rim*u,z=Math.sin(th)*rim*u,d=bastionDist(x,z);
     if(d<5||u>.95)continue;if(x<RAMP.x0+2&&x>RAMP.x1-4&&Math.abs(z)<RAMP.w/2+4)continue;if(x<RAMP.x1+6&&R()<.9)continue;
-    if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*1.45)continue;if(RUINS.some(r=>Math.hypot(x-r.x,z-r.z)<(r.r||5)+7))continue;if(nearStream(x,z))continue;
-    if(fbm(x*.025,z*.025+7,3)<.44&&R()>.22)continue;
+    if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*1.45)continue;if(RUINS.some(r=>Math.hypot(x-r.x,z-r.z)<(r.r||5)+7))continue;if(EXTRA.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er))continue;if(pathDist(x,z)<4)continue;if(nearStream(x,z))continue;
+    if(fbm(x*.025,z*.025+7,3)<.5&&R()>.12)continue;
     const [wx,wz]=toWorld(x,z),p=[wx,Y+topLocal(x,z),wz],k=R();P[cell(x,z)][k<.5?0:k<.78?1:k<.88?2:3].push(p);i++}
   for(const [x,z] of [[-38,-18],[-39,18],[-28,-21]]){const [wx,wz]=toWorld(x,z);P[cell(x,z)][0].push([wx,Y,wz])}
   const leaf=a=>({mat:sway(new THREE.MeshLambertMaterial({vertexColors:true}),a,'leaf')});
@@ -183,7 +187,14 @@ export function buildCastle(){placeCastle();addCastleSolids();const M=mats(),Y=C
   for(let k=0;k<7;k++)cl.push([CASTLE.x+rr(-150,150),Y-rr(70,150),CASTLE.z+rr(-150,150),rr(100,160)]);
   clouds(cl);
   /* old ruins in the lowland */
-  const rm=new THREE.Mesh(merge(ruinParts()),rockMat);rm.castShadow=rm.receiveShadow=true;root.add(rm)}
+  const rm=new THREE.Mesh(merge(ruinParts()),rockMat);rm.castShadow=rm.receiveShadow=true;root.add(rm);
+  /* the hamlet, windmill, lakeside pavilion, bridge, lanterns along the paths, flowers and boulders */
+  const ex=extras(),em=new THREE.Mesh(merge(ex.parts),rockMat);em.castShadow=em.receiveShadow=true;root.add(em);
+  if(ex.lit.length){const lm=new THREE.Mesh(merge(ex.lit),M.lit);root.add(lm)}
+  EX.lamps=new THREE.Mesh(merge(ex.lamps),M.lamp);root.add(EX.lamps);
+  EX.sails=new THREE.Mesh(merge(ex.sails),rockMat);EX.sails.position.copy(ex.hub);EX.sails.castShadow=true;root.add(EX.sails);
+  EX.flowers=ex.flowers;root.add(ex.flowers)}
+const EX={};
 const NEAR_TREES=190,PATCH=[];export const FALLS_AT=[];
 
 /* still water with a soft sky sheen and slow ripples */
@@ -193,6 +204,55 @@ function lakeMat(){return new THREE.ShaderMaterial({transparent:true,depthWrite:
     void main(){vec3 V=normalize(cameraPosition-vWP);float fr=pow(1.-max(V.y,0.),3.);float r=nz(vWP.xz*.5+uTime*.2)*nz(vWP.xz*.9-uTime*.15);
      vec3 c=mix(vec3(.13,.32,.36),uSky*1.05,.35+.55*fr)+vec3(.5,.6,.6)*pow(r,3.)*.6;c*=mix(1.,.3,uNight);float d=length(cameraPosition-vWP),f=1.-exp(-pow(uDen*d,2.));
      gl_FragColor=vec4(mix(c,uFog,f),.88);}`})}
+
+/* ---------- the lowland's life: where things stand, and the paths between them (local coordinates) ---------- */
+const HAMLET=[[-78,-62,.4],[-66,-74,1.1],[-86,-80,.9],[-56,-60,-.3],[-74,-92,1.6]],MILL=[100,-40],GAZEBO=[47,-73],WELL=[-70,-74];
+const PATHS=[[[-92,0],[-86,-28],[-76,-50],[-70,-66],[-44,-78],[-12,-84],[14,-80]],[[-92,0],[-86,30],[-74,62]],[[-70,-66],[-30,-52],[20,-56],[60,-52],[96,-40]]];
+const EXTRA=[...HAMLET.map(h=>[h[0],h[1],9]),[MILL[0],MILL[1],10],[GAZEBO[0],GAZEBO[1],7],[WELL[0],WELL[1],4]];
+function pathDist(x,z){let d=1e9;for(const p of PATHS)for(let i=0;i<p.length-1;i++){const [ax,az]=p[i],[bx,bz]=p[i+1],ex=bx-ax,ez=bz-az,t=Math.max(0,Math.min(1,((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez)));d=Math.min(d,Math.hypot(x-ax-ex*t,z-az-ez*t))}return d}
+function extras(){const P=[],L=[],LIT=[],S=[],Y=CASTLE.y,PLAST=sandstone(C('#e8e0cf'),C('#cfc4ad'),9),TIMB='#4a3526',THATCH=(x,y,z,nx,ny,nz,c)=>c.set('#8a6a3e').lerp(cA.set('#6e5330'),vn(x*2,y*3+z)),OLD=sandstone(C('#a89a83'),C('#7a7060'),.7);
+  /* yaw here follows three.js rotateY, which turns the opposite way to the solids' yaw */
+  const box=(lx,lz,y0,y1,hx,hz,yaw=0)=>{const [x,z]=toWorld(lx,lz);addBox(x,z,Y+y0,Y+y1,hx,hz,CASTLE.yaw-yaw)},cyl=(lx,lz,y0,y1,r)=>{const [x,z]=toWorld(lx,lz);addCyl(x,z,Y+y0,Y+y1,r)};
+  const rot=(g,yaw,x,y,z)=>g.rotateY(yaw).translate(x,y,z);
+  /* cottages: whitewashed walls with dark timber framing, steep thatched roofs, a chimney, lit windows at night */
+  for(const [x,z,yaw] of HAMLET){const y=topLocal(x,z)-.2,w=6.5,d=4.8,h=3.6;P.push([rot(new THREE.BoxGeometry(w+.6,2.5,d+.6),yaw,x,y-.9,z),OLD],[rot(new THREE.BoxGeometry(w,h,d),yaw,x,y+h/2,z),PLAST]);
+    for(const k of[-1,1]){P.push([rot(new THREE.BoxGeometry(.22,h,.22),yaw,x+(Math.cos(yaw)*k*w/2),y+h/2,z-Math.sin(yaw)*k*w/2),TIMB])}
+    for(const sd of[-1,1]){P.push([rot(new THREE.BoxGeometry(w+.1,.2,.12),yaw,x-Math.sin(yaw)*sd*d/2,y+h-.1,z-Math.cos(yaw)*sd*d/2),TIMB],[rot(new THREE.BoxGeometry(w+.1,.18,.12),yaw,x-Math.sin(yaw)*sd*d/2,y+1.5,z-Math.cos(yaw)*sd*d/2),TIMB]);
+      for(let i=-2;i<=2;i++){const ox=i*1.4;P.push([rot(new THREE.BoxGeometry(.16,h,.12),yaw,x+Math.cos(yaw)*ox-Math.sin(yaw)*sd*d/2,y+h/2,z-Math.sin(yaw)*ox-Math.cos(yaw)*sd*d/2),TIMB]);
+        if(i!==0&&Math.abs(i)<3)LIT.push([rot(new THREE.BoxGeometry(.7,.8,.06),yaw,x+Math.cos(yaw)*(ox+.7)-Math.sin(yaw)*sd*(d/2+.05),y+2.4,z-Math.sin(yaw)*(ox+.7)-Math.cos(yaw)*sd*(d/2+.05)),'#3a4660'])}}
+    P.push([rot(new THREE.BoxGeometry(1.1,2.1,.1),yaw,x-Math.sin(yaw)*(d/2+.05),y+1.05,z-Math.cos(yaw)*(d/2+.05)),TIMB]);
+    const rf=gable(-w/2,w/2,-d/2,d/2,h,3.2,true,.55);rf.rotateY(yaw).translate(x,y,z);P.push([rf,THATCH]);const ge=gableEnds(-w/2,w/2,-d/2,d/2,h,3.2,true);ge.rotateY(yaw).translate(x,y,z);P.push([ge,PLAST]);
+    P.push([rot(new THREE.BoxGeometry(.8,2.6,.8),yaw,x+Math.cos(yaw)*2,y+h+1.6,z-Math.sin(yaw)*2),OLD]);box(x,z,-1,h+1.5,w/2+.1,d/2+.1,yaw);
+    /* a little fenced garden in front */
+    for(let i=0;i<7;i++){const ox=-4.5+i*1.5;const fx=x+Math.cos(yaw)*ox-Math.sin(yaw)*(d/2+4),fz=z-Math.sin(yaw)*ox-Math.cos(yaw)*(d/2+4),fy=topLocal(fx,fz);P.push([rot(new THREE.BoxGeometry(.12,.95,.12),yaw,fx,fy+.4,fz),TIMB]);if(i<6)P.push([rot(new THREE.BoxGeometry(1.5,.08,.06),yaw,fx+Math.cos(yaw)*.75,fy+.7,fz-Math.sin(yaw)*.75),TIMB])}}
+  /* the village well */
+  {const [x,z]=WELL,y=topLocal(x,z);P.push([Cy(1,1,.9,x,y-.2,z,14,true),OLD],[Cy(.75,.75,.95,x,y-.2,z,14,true),OLD],[new THREE.CircleGeometry(.75,14).rotateX(-Math.PI/2).translate(x,y+.35,z),'#203038']);
+    for(const s2 of[-1,1])P.push([Bx(.14,2.2,.14,x+s2*.95,y+1,z),TIMB]);P.push([Bx(2.2,.12,.12,x,y+2.05,z),TIMB],[gable(-1.3,1.3,-.9,.9,y+2.1,1,true,.1).translate(x,0,z),THATCH]);cyl(x,z,-1,.75,1.05)}
+  /* a windmill on its knoll; its sails turn */
+  {const [x,z]=MILL,y=topLocal(x,z)-.3;P.push([Cy(3.4,2.4,10,x,y,z,14),PLAST],[Cy(3.6,3.6,.6,x,y,z,14),OLD],[Cone(2.9,3.6,x,y+10,z,14),THATCH],[Bx(1.1,2,.2,x,y+1,z+3.1),TIMB]);
+    for(let k=0;k<3;k++){const a=k/3*6.28+.4;LIT.push([Bx(.6,.8,.1,x+Math.sin(a)*2.95,y+4+k*2,z+Math.cos(a)*2.95,a),'#3a4660'])}
+    const hub=new THREE.Vector3(x+3.1,y+9,z);for(let k=0;k<4;k++){const g=new THREE.Group();const a=k/4*6.2832;
+      const arm=new THREE.BoxGeometry(.25,7.5,.25).translate(0,3.9,0),sail=new THREE.BoxGeometry(.06,6,1.5).translate(0,4.4,.85);for(const q of [arm,sail]){q.rotateX(a);S.push([q,q===sail?'#e8dcc4':TIMB])}}
+    S.push([new THREE.SphereGeometry(.45,8,6),TIMB]);cyl(x,z,-1,10,3.4);extras.hub=hub}
+  /* a pavilion on the lake shore: eight columns and a dome */
+  {const [x,z]=GAZEBO,y=topLocal(x,z)-.1,r=3.2;P.push([Cy(r+.5,r+.5,.5,x,y-.2,z,16),OLD]);for(let k=0;k<8;k++){const a=k/8*6.2832,cx2=x+Math.cos(a)*r,cz2=z+Math.sin(a)*r;P.push([Cy(.18,.18,3,cx2,y+.3,cz2,8),PLAST]);cyl(cx2,cz2,0,3,.25)}
+    P.push([Cy(r+.4,r+.4,.4,x,y+3.3,z,16),PLAST],[new THREE.SphereGeometry(r+.3,16,8,0,6.2832,0,Math.PI/2).scale(1,.7,1).translate(x,y+3.7,z),'#7f9aa0'],[Cy(.12,.05,1.2,x,y+5.9,z,6),'#d8b25a'])}
+  /* a stone bridge where the north-east stream crosses the path */
+  {const a=.55,r=100,x=Math.cos(a)*r,z=Math.sin(a)*r,y=topLocal(x,z),yaw=-a;P.push([rot(new THREE.BoxGeometry(3.4,.5,8),yaw,x,y+.9,z),OLD]);
+    for(const s2 of[-1,1]){P.push([rot(new THREE.BoxGeometry(.4,.8,8),yaw,x+Math.cos(yaw)*s2*1.5,y+1.5,z-Math.sin(yaw)*s2*1.5),OLD]);box(x+Math.cos(yaw)*s2*1.5,z-Math.sin(yaw)*s2*1.5,y,y+1.9,.2,4,yaw)}
+    box(x,z,y-1,y+1.15,1.7,4,yaw)}
+  /* lanterns along the paths */
+  for(const p of PATHS)for(let i=0;i<p.length-1;i++){const [ax,az]=p[i],[bx,bz]=p[i+1],l=Math.hypot(bx-ax,bz-az);for(let t=6;t<l;t+=16){const x=ax+(bx-ax)*t/l+(bz-az)/l*2,z=az+(bz-az)*t/l-(bx-ax)/l*2,y=topLocal(x,z);
+      P.push([Bx(.14,2.6,.14,x,y+1.2,z),TIMB],[Bx(.42,.08,.42,x,y+2.95,z),TIMB],[Bx(.38,.06,.38,x,y+2.45,z),TIMB]);L.push([Bx(.28,.42,.28,x,y+2.7,z),'#ffd394'])}}
+  /* boulders scattered over the lowland */
+  {const b=new GB();for(let k=0;k<Math.round(40*K);k++){const th=R()*6.2832,u=Math.sqrt(rr(.25,.85)),x=Math.cos(th)*rimLocal(th)*u,z=Math.sin(th)*rimLocal(th)*u;if(bastionDist(x,z)<40||pathDist(x,z)<4||EXTRA.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er))continue;rock(b,x,topLocal(x,z)-.3,z,rr(.6,2.2),R()<.4?1:0)}P.push([b.geo(),'attr'])}
+  /* flowers in drifts over the meadows: poppies, buttercups, cornflowers and daisies */
+  const fg=merge([[Cy(.02,.02,.55,0,0,0,3),'#4f7a2e'],[new THREE.IcosahedronGeometry(.11,0).scale(1,.6,1).translate(0,.58,0),'#ffffff']]),n=Math.round((MOBILE?900:2200)),fm=new THREE.InstancedMesh(fg,new THREE.MeshLambertMaterial({vertexColors:true}),n);
+  const FC=['#d6453a','#f2c94c','#5b7fd6','#f4f1e8','#c46bd1'].map(c=>new THREE.Color(c)),M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),SC=new THREE.Vector3();let k=0;
+  for(let t=0;t<n*6&&k<n;t++){const th=R()*6.2832,u=Math.sqrt(R())*.93,x=Math.cos(th)*rimLocal(th)*u,z=Math.sin(th)*rimLocal(th)*u;if(bastionDist(x,z)<6||fbm(x*.05+20,z*.05,2)<.52)continue;if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*1.1)continue;
+    const s2=rr(.7,1.4);Q.setFromAxisAngle(V.set(0,1,0),R()*6);M4.compose(V.set(x,topLocal(x,z)-.05,z),Q,SC.set(s2,s2,s2));fm.setMatrixAt(k,M4);fm.setColorAt(k,FC[(fbm(x*.08,z*.08+3,2)*9|0)%5]);k++}
+  fm.count=k;fm.visible=false;
+  return {parts:P,lamps:L,lit:LIT,sails:S,hub:extras.hub,flowers:fm}}
 
 /* a ruined round tower, a circle of standing stones, a lone broken arch and a length of old wall */
 function ruinParts(){const P=[],OLD=sandstone(C('#a89a83'),C('#7a7060'),.7);
@@ -213,6 +273,7 @@ export function updateCastle(dt){if(LAMPS.mesh)LAMPS.mesh.visible=W.night.value>
   /* lit windows follow the night */
   if(MAT.lit)MAT.lit.emissiveIntensity=smooth(.15,.7,W.night.value)*1.7;
   if(detail&&detail.userData.lamps)detail.userData.lamps.visible=W.night.value>.08;
+  if(EX.lamps){EX.lamps.visible=W.night.value>.08;EX.sails.rotation.x+=dt*.35;if(fno%10===0)EX.flowers.visible=castleDist()<320}
   if(detail&&detail.userData.tick)detail.userData.tick(dt);
   if(builder){builder.step(MOBILE?4:6);if(builder.done){detail=builder.group;builder=null;loading=false;CASTLE.root.add(detail);detail.visible=false}}
   if(fno%10)return;const d=castleDist(),cp=camera.position;
@@ -223,4 +284,4 @@ export function updateCastle(dt){if(LAMPS.mesh)LAMPS.mesh.visible=W.night.value>
 /* for tests: load and finish the full castle at once, reporting how long the build took */
 export async function castleForce(){if(detail)return castleState();const m=await import('./castledetail.js');const t=performance.now();builder=m.makeBuilder(mats());while(!builder.done)builder.step(1e9);
   detail=builder.group;builder=null;loading=false;CASTLE.root.add(detail);detail.visible=false;CASTLE.buildMs=Math.round(performance.now()-t);fno=9;return castleState()}
-export const castleState=()=>({detail:!!detail,shown:!!(detail&&detail.visible),loading,dist:Math.round(castleDist()),tris:detail?detail.userData.tris:0,buildMs:detail?detail.userData.buildMs:0,frames:detail?detail.userData.frames:0,x:CASTLE.x,z:CASTLE.z,y:CASTLE.y,yaw:CASTLE.yaw});
+export const castleState=()=>({detail:!!detail,shown:!!(detail&&detail.visible),loading,dist:Math.round(castleDist()),tris:detail?detail.userData.tris:0,buildMs:detail?detail.userData.buildMs:0,clear:CASTLE.clear,frames:detail?detail.userData.frames:0,x:CASTLE.x,z:CASTLE.z,y:CASTLE.y,yaw:CASTLE.yaw});

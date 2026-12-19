@@ -15,10 +15,10 @@
 import {SKY} from './skyworld.js';
 import {ISLES} from './terrainfn.js';
 import {DIR} from './island.js';
-import {addBox,addIsle} from './solids.js';
+import {addBox,addCyl,addIsle,addObb} from './solids.js';
 import {fbm,smooth,vn} from './util.js';
 
-export const CASTLE={x:0,z:0,y:100,yaw:0,ca:1,sa:0,R:150,depth:215,ready:false};
+export const CASTLE={x:0,z:0,y:178,yaw:0,ca:1,sa:0,R:172,depth:138,ready:false};
 
 /* ---------- the bastion ring: an elongated octagon the courtyard sits inside ---------- */
 export const BASTION=[[-46,-12],[-40,-27],[32,-29],[47,-17],[50,0],[47,17],[32,29],[-40,27],[-46,12]];
@@ -49,7 +49,8 @@ export const FOUNTAIN={x:-8,z:-1,r:3.2};
 
 /* free-standing piers of the chapel's flying buttresses, and the columns of the palace's courtyard arcade */
 export const FLYING=()=>{const b=BUILDINGS.find(q=>q.id==='chapel'),out=[];const n=Math.floor((b.x1-b.x0)/4);for(let i=0;i<=n;i++){const x=b.x0+i*(b.x1-b.x0)/n;for(const z of[b.z0-3.6,b.z1+3.6]){if(BUILDINGS.some(o=>{const q=bounds(o);return o!==b&&x>q.x0-1.2&&x<q.x1+1.2&&z>q.z0-1.2&&z<q.z1+1.2}))continue;out.push([x,z,b.h*.78])}}return out};
-export const ARCADE=()=>{const b=BUILDINGS.find(q=>q.id==='palace'),out=[];for(let x=b.x0+1.2;x<=b.x1-1;x+=3.6){if(Math.abs(x+8)<3.2)continue;out.push([x,b.z0-3.4])}return out};
+/* the arcade's columns are spaced so the palace door sits in the middle of a bay */
+export const ARCADE=()=>{const b=BUILDINGS.find(q=>q.id==='palace'),out=[],dx=(b.x0+b.x1)/2+(b.door.at||0)-1.8,x0=dx-3.6*Math.floor((dx-b.x0-1)/3.6);for(let x=x0;x<=b.x1-1;x+=3.6){if(Math.abs(x+8)<3.2)continue;out.push([x,b.z0-3.4])}return out};
 /* inside each building, for the interior update */
 export const ROOMS=BUILDINGS.map(b=>{const bb=bounds(b),t=.8;
   return {id:b.id,name:b.name,inner:{x0:bb.x0+t,x1:bb.x1-t,z0:bb.z0+t,z1:bb.z1-t},levels:Array.from({length:b.floors},(_,i)=>i*b.h/b.floors),ceiling:b.h,door:b.door}});
@@ -68,7 +69,7 @@ export function bastionDist(x,z){let d=1e9,inside=false;const n=BASTION.length;
   return inside?-d:d}
 
 /* island outline in local space: an egg around the bastion with a wooded margin of 24 to 36 m */
-export function rimLocal(th){const c=Math.cos(th),s=Math.sin(th);return Math.hypot(c*142,s*114)*(1+.07*(vn(c*1.6+3,s*1.6+5)-.5)*2+.03*Math.sin(th*5+1))+(c<-.6?10:0)}
+export function rimLocal(th){const c=Math.cos(th),s=Math.sin(th);return Math.hypot(c*163,s*131)*(1+.07*(vn(c*1.6+3,s*1.6+5)-.5)*2+.03*Math.sin(th*5+1))+(c<-.6?10:0)}
 /* hilltop height in local space (relative to the courtyard): flat inside the bastions, a wooded slope outside,
    and the ramp from the landing meadow up to the gate */
 /* the ramp meets the courtyard level where the flat ground under the gate begins (2 m outside the wall line) */
@@ -90,16 +91,19 @@ const _e=[0,0];function edgeAt(th){const c=Math.cos(th),s=Math.sin(th);let lo=0,
 
 /* ---------- placement: a free spot 380-460 m out, preferring a side view from where you start ---------- */
 export function placeCastle(){const want=Math.atan2(DIR.y,DIR.x);let best=null;
-  for(let i=0;i<72;i++){const a=i/72*6.2832;for(const r of[610,640,670]){const x=Math.cos(a)*r,z=Math.sin(a)*r;let clear=1e9;
-      for(const [cx,cz,rr] of ISLES)clear=Math.min(clear,Math.hypot(x-cx,z-cz)-rr*1.1-60);
-      for(const p of SKY.isles)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r*1.6);
-      for(const p of SKY.pillars)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r);
-      for(const p of SKY.rocks)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r-25);
-      for(const q of SKY.arches){const ax=q.a.x,az=q.a.z,ex=q.b.x-ax,ez=q.b.z-az,t=Math.max(0,Math.min(1,((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez)));clear=Math.min(clear,Math.hypot(x-ax-ex*t,z-az-ez*t)-40)}
+  /* the island reaches about 190 m from its centre: keep everything else at least that far plus a margin, trying
+     further out until a free spot turns up, and otherwise taking the emptiest spot found */
+  const need=CASTLE.R*1.12+30;
+  for(let r=620;r<=1100;r+=30)for(let i=0;i<96;i++){const a=i/96*6.2832,x=Math.cos(a)*r,z=Math.sin(a)*r;let clear=1e9;
+      for(const [cx,cz,rr] of ISLES)clear=Math.min(clear,Math.hypot(x-cx,z-cz)-rr*1.15);
+      for(const p of SKY.isles)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r*2.3);
+      for(const p of SKY.pillars)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r*1.4);
+      for(const p of SKY.rocks)clear=Math.min(clear,Math.hypot(x-p.x,z-p.z)-p.r*2.3-10);
+      for(const q of SKY.arches){const ax=q.a.x,az=q.a.z,ex=q.b.x-ax,ez=q.b.z-az,t=Math.max(0,Math.min(1,((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez)));clear=Math.min(clear,Math.hypot(x-ax-ex*t,z-az-ez*t)-50)}
       const off=Math.abs(Math.atan2(Math.sin(a-want),Math.cos(a-want)));
-      const score=Math.min(clear,200)-Math.abs(off-.75)*60-(r-610)*.2;
-      if(clear>170&&(!best||score>best.score))best={x,z,a,score}}}
-  if(!best)best={x:Math.cos(want+.8)*640,z:Math.sin(want+.8)*640,a:want+.8};
+      const ok=clear>need,score=(ok?1e4:0)+Math.min(clear,need+60)-Math.abs(off-.75)*40-(r-620)*.35;
+      if(!best||score>best.score)best={x,z,a,score,clear}}
+  CASTLE.clear=Math.round(best.clear);
   CASTLE.x=best.x;CASTLE.z=best.z;
   /* the gate end turns towards Kinara, so from the shore you see the ramp, the gatehouse and the long palace side */
   CASTLE.yaw=best.a+.55;CASTLE.ca=Math.cos(CASTLE.yaw);CASTLE.sa=Math.sin(CASTLE.yaw);
@@ -119,29 +123,32 @@ export function addCastleSolids(){const Y=CASTLE.y;
     const o=WALL.thick/2-.35;
     if(x0===GATE.x&&x1===GATE.x){for(const s of[-1,1]){const za=s*GATE.w/2,zb=s*12;box(GATE.x+nx*o,(za+zb)/2,WALL.down,WALL.parapet,WALL.thick/2,Math.abs(zb-za)/2,0)}continue}
     box((x0+x1)/2+nx*o,(z0+z1)/2+nz*o,WALL.down,WALL.parapet,L/2,WALL.thick/2,yaw)}
-  for(const [x,z,r] of BASTION_TOWERS)box(x,z,WALL.down,4.2,r*.82,r*.82);
-  for(const g of GATEHOUSE)box(g.x,g.z,WALL.down,g.h,g.s/2,g.s/2);
+  const cyl=(lx,lz,y0,y1,r)=>{const [x,z]=toWorld(lx,lz);return addCyl(x,z,Y+y0,Y+y1,r)};
+  for(const [x,z,r] of BASTION_TOWERS)cyl(x,z,WALL.down,4.2,r+.3);
+  for(const g of GATEHOUSE)box(g.x,g.z,WALL.down,g.h,g.s/2+.1,g.s/2+.1);
   box(GATE.x,0,GATE.h,11,1.6,GATE.w/2);   // the arch over the gate
-  for(const b of BUILDINGS){const bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,hx=(bb.x1-bb.x0)/2,hz=(bb.z1-bb.z0)/2,t=.8;
-    const roofTop=b.kind==='hall'?b.h+b.roof*.45:b.h+.8;
-    /* outer walls as four slabs so the inside stays hollow, a roof lid on top */
-    const door=b.door,side=door.side;
-    const wall=(s,lx,lz,hx2,hz2)=>{
-      if(s!==side){box(lx,lz,0,b.h,hx2,hz2);return}
-      /* split the door wall around the opening and fill the opening with a shut door */
-      const along=s[1]==='x'?'z':'x',c=along==='x'?cx:cz,half=along==='x'?hx:hz,at=c+(door.at||0),w=door.w/2;
-      const segs=[[c-half,at-w],[at+w,c+half]];
-      for(const [a,b2] of segs)if(b2-a>.05){const m=(a+b2)/2,hl=(b2-a)/2;if(along==='x')box(m,lz,0,b.h,hl,hz2);else box(lx,m,0,b.h,hx2,hl)}
-      if(along==='x')box(at,lz,door.h,b.h,w,hz2);else box(lx,at,door.h,b.h,hx2,w);
-      const d=along==='x'?box(at,lz,0,door.h,w,hz2*.5,0,'door:'+b.id):box(lx,at,0,door.h,hx2*.5,w,0,'door:'+b.id);DOORS.push({id:b.id,solid:d})};
-    wall('-x',cx-hx+t/2,cz,t/2,hz);wall('+x',cx+hx-t/2,cz,t/2,hz);wall('-z',cx,cz-hz+t/2,hx-t,t/2);wall('+z',cx,cz+hz-t/2,hx-t,t/2);
-    box(cx,cz,b.h-.4,roofTop,hx,hz);
-    if(b.apse)box(bb.x1+2.4,cz,0,b.h,2.6,hz*.62)}
-  box(FOUNTAIN.x,FOUNTAIN.z,0,.75,FOUNTAIN.r*.75,FOUNTAIN.r*.75);
+  /* every building is solid: its inside will be a separate place you step into through its door (see DOORS) */
+  for(const b of BUILDINGS){const bb=bounds(b),cx=(bb.x0+bb.x1)/2,cz=(bb.z0+bb.z1)/2,hx=(bb.x1-bb.x0)/2,hz=(bb.z1-bb.z0)/2;
+    if(b.kind==='oct'||b.kind==='round')cyl(b.x,b.z,0,b.h+2,b.r+.35);
+    else{box(cx,cz,0,b.h,hx+.15,hz+.15);box(cx,cz,b.h-.4,b.kind==='hall'?b.h+b.roof*.45:b.h+.8,hx,hz)}
+    if(b.apse)cyl(bb.x1,cz,0,b.h,hz*.9+.2);
+    if(b.buttress){const n=Math.floor((bb.x1-bb.x0)/4);for(let i=0;i<=n;i++){const x=bb.x0+i*(bb.x1-bb.x0)/n;for(const z of[bb.z0-.65,bb.z1+.65])box(x,z,0,b.h*.82,.5,.7)}}
+    /* the door: a spot just outside it, facing out, where stepping in will one day take you inside */
+    const sd=b.door.side,n2=sd==='-x'?[-1,0]:sd==='+x'?[1,0]:sd==='-z'?[0,-1]:[0,1],off=(b.kind==='oct'||b.kind==='round')?b.r:(n2[0]?hx:hz),at=b.door.at||0;
+    DOORS.push({id:b.id,name:b.name,x:(n2[0]?cx:cx+at)+n2[0]*(off+.9),z:(n2[1]?cz:cz+at)+n2[1]*(off+.9),nx:n2[0],nz:n2[1],w:b.door.w})
+    /* the flight of steps up to the door's landing (see castledetail.js doorway), and statue plinths either side */
+    const fx=(n2[0]?cx:cx+at)+n2[0]*off,fz=(n2[1]?cz:cz+at)+n2[1]*off,grand=b.id==='chapel',sw=b.door.w+(grand?5:1.8);
+    for(let k=1;k<=4;k++){const d=.9+.38*(4-k),mx=fx+n2[0]*d/2,mz=fz+n2[1]*d/2;if(n2[0])box(mx,mz,0,.225*k,d/2,sw/2);else box(mx,mz,0,.225*k,sw/2,d/2)}
+    for(const s2 of[-1,1]){const u=grand?sw/2+.25:b.door.w/2+1.75,d=grand?(.9+.38*4)/2:.4,len=grand?(.9+.38*4)/2:.4,ox=fx+n2[0]*d+(n2[1]?s2*u:0),oz=fz+n2[1]*d+(n2[0]?s2*u:0);
+      if(n2[0])box(ox,oz,0,grand?2.1:2.9,len,.3);else box(ox,oz,0,grand?2.1:2.9,.3,len)}}
+  /* low walls along the ramp, following its slope */
+  {const dx=RAMP.x0-2-RAMP.x1,dy=-RAMP.y1,L=Math.hypot(dx,dy),T=[dx/L*CASTLE.ca,dy/L,dx/L*CASTLE.sa],U=[-dy/L*CASTLE.ca,dx/L,-dy/L*CASTLE.sa],S=[-CASTLE.sa,0,CASTLE.ca];
+    for(const s of[-1,1]){const [wx,wz]=toWorld((RAMP.x0-2+RAMP.x1)/2,s*(RAMP.w/2+.3));addObb([wx+U[0]*.4,Y+RAMP.y1/2+U[1]*.4,wz+U[2]*.4],[T,U,S],[L/2,1,.35])}}
+  cyl(FOUNTAIN.x,FOUNTAIN.z,0,.75,FOUNTAIN.r+.05);
   for(const s of[-1,1])box(RAMP.x1,s*(RAMP.w/2+.8),RAMP.y1-2,RAMP.y1+5,.65,.65);   // the outer gate's pillars
   for(const p of FLYING())box(p[0],p[1],0,p[2],.5,.5);
   for(const c of ARCADE())box(c[0],c[1],0,4.6,.35,.35);
-  for(const r of RUINS){const y=topLocal(r.x,r.z);if(r.k==='tower')box(r.x,r.z,y-2,y+7,r.r*.8,r.r*.8);else if(r.k==='wall')box(r.x,r.z,y-1,y+3.5,r.len/2,.7,r.yaw);
+  for(const r of RUINS){const y=topLocal(r.x,r.z);if(r.k==='tower')cyl(r.x,r.z,y-2,y+6,r.r+.7);else if(r.k==='wall')box(r.x,r.z,y-1,y+3.5,r.len/2,.7,r.yaw);
     else if(r.k==='arch')for(const s of[-1,1])box(r.x+Math.cos(r.yaw)*s*3,r.z+Math.sin(r.yaw)*s*3,y-1,y+6.5,.8,.8);
     else for(let i=0;i<9;i++){const a=i/9*6.2832;box(r.x+Math.cos(a)*r.r,r.z+Math.sin(a)*r.r,y-1,y+3.6,.6,.45,a)}}
   CASTLE.ready=true}
