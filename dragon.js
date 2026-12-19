@@ -233,6 +233,8 @@ export function callDragon(){
   D.x=pl.x-Math.sin(back)*-150;D.z=pl.z-Math.cos(back)*-150;D.y=Math.max(pl.y+60,80);D.mode='arrive';D.v=34;D.fold=0;D.legs=0;D.t=0;grp.visible=true;
   D.yaw=Math.atan2(D.x-pl.x,D.z-pl.z);
   say(NAME+' heard you. Here she comes…');roar()}
+/* testing aid: mount straight away where you stand */
+export function mountNow(){if(!GLB.ready||!grp)return false;D.x=pl.x;D.z=pl.z;D.y=floorAt(pl.x,pl.z,pl.y)+BODY_H;D.yaw=pl.yaw;grp.visible=true;mount();return true}
 function mount(){ride.on=true;gear.glide=false;gear.scoot=false;pl.stranded=false;D.mode=pl.swim?'swim':(pl.ground?'walk':'fly');
   if(D.mode==='swim'&&Math.hypot(pl.x,pl.z)>SEA_R){D.mode='fly';D.y=SURF+4;D.v=16;D.pitch=.3}
   D.yaw=pl.yaw;D.pitch=0;if(D.mode==='fly')D.v=Math.max(18,gear.v||0);
@@ -329,6 +331,10 @@ export function rideStep(dt,mx,mz,run,up,down,upEdge){
   if(D.mode==='fly')flyPhysics(dt,mx,mz,run,up,down);else if(D.mode==='walk')walkPhysics(dt,mx,mz,run,upEdge);else if(D.mode==='swim')swimPhysics(dt,mx,mz,run,up,down,upEdge);
   /* the rider sits between the shoulders */
   place();seat(_a);pl.x=_a.x;pl.y=_a.y;pl.z=_a.z;pl.swim=false;pl.ground=false;pl.vy=0;ride.roll=D.roll*.6}
+/* where the rider's hips sit, and the saddle's orientation (for the player character) */
+export function riderFrame(pos,quat){if(!grp)return false;place();if(GLB.ready&&GLB.seatBone){GLB.seatBone.getWorldPosition(pos);pos.add(_r.set(0,RIDE_H,-.6).applyEuler(grp.rotation))}
+  else pos.copy(SEAT).applyEuler(grp.rotation).add(grp.position).add(_r.set(0,-.85,0));quat.copy(grp.quaternion);return true}
+const _r=new THREE.Vector3();export let RIDE_H=1.0;export function setRideH(v){RIDE_H=v}
 function place(){grp.position.set(D.x,D.y,D.z);grp.rotation.set(D.pitch*(D.mode==='walk'?1:.85),D.yaw,D.roll,'YXZ');grp.updateMatrixWorld()}
 const SEAT=new THREE.Vector3(0,3.0,-2.7);
 const _s=new THREE.Vector3();

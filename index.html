@@ -80,13 +80,13 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="klist">
       <b>W A S D</b><span>Walk</span><b>Mouse</b><span>Look around</span><b>Shift</b><span>Run</span>
       <b>Space</b><span>Jump, swim up, open the glider in the air</span><b>C</b><span>Dive</span>
-      <b>F</b><span>Call Nila, or get off</span><b>R</b><span>Sea scooter (in the water)</span>
+      <b>F</b><span>Call Nila, or get off</span><b>R</b><span>Sea scooter (in the water)</span><b>V</b><span>First or third person view</span>
       <b>N</b><span>Whole-island map</span><b>T</b><span>Change the time of day</span><b>M</b><span>Sound on or off</span><b>H</b><span>Hide the interface</span>
     </div>
     <h3>Riding Nila</h3>
     <div class="klist"><b>Look</b><span>Steer</span><b>W / S</b><span>Faster / slower</span><b>Shift</b><span>Sprint</span><b>Space</b><span>Climb, or take off</span><b>C</b><span>Dive, or land</span></div>
     <h3>Touch screen</h3>
-    <div class="klist"><b>Left thumb</b><span>Walk</span><b>Right thumb</b><span>Look</span><b>Jump · Dive</b><span>Buttons on the right</span><b>Mounts</b><span>Dragon and sea scooter</span></div>
+    <div class="klist"><b>Left thumb</b><span>Walk</span><b>Right thumb</b><span>Look</span><b>Jump · Dive</b><span>Buttons on the right</span><b>Mounts</b><span>Dragon, sea scooter and camera view</span></div>
     <h3>Gamepad</h3>
     <div class="klist"><b>Sticks</b><span>Walk and look</span><b>A</b><span>Jump or up</span><b>B</b><span>Dive or down</span><b>RB</b><span>Run</span><b>LB</b><span>Call Nila</span><b>D-pad down</b><span>Sea scooter</span><b>Y</b><span>Time of day</span></div>
   </section>
@@ -106,6 +106,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p>Wanderlight is an exploration game. No missions, just the island, the sea and the sky.</p>
     <h3>Dragon model</h3>
     <p class="muted"><a href="https://sketchfab.com/endlessvoidmc" target="_blank" rel="noopener">Demon_dragon by endlessvoidmc</a>, CC BY 4.0. Recoloured and simplified for the web.</p>
+    <p class="muted"><a href="https://sketchfab.com/3d-models/animated-stylized-character-rogue-warrior-e49c999cc7ce4668a7fdeff328ad0b93" target="_blank" rel="noopener">Animated Stylized Character – Rogue Warrior by Karthik Naidu</a>, CC BY 4.0. Compressed for the web; jump, swim, ride and glide animations added.</p>
     <h3>Castle island</h3>
     <p class="muted">Built in code. Its layout was inspired by <a href="https://sketchfab.com/3d-models/hohenzollern-castle-e846059e2d624910b4913d73899e4e3d" target="_blank" rel="noopener">Hohenzollern Castle by LZ Creation</a>, CC BY 4.0, used as a reference only.</p>
     <h3>Built with</h3>
@@ -116,7 +117,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script type="module" src="./startmenu.js"></script>
 
 <style>
-#hud{position:fixed;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 200px);transition:opacity .4s}
+#hud{position:fixed;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 300px);transition:opacity .4s}
 #hud button{background:rgba(30,27,58,.45);border:1px solid rgba(255,247,236,.3);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px;backdrop-filter:blur(6px)}
 #hud button:focus-visible,#go:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
 #hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);font-size:14px;opacity:.8;text-shadow:0 1px 8px rgba(0,0,0,.5);transition:opacity .6s;pointer-events:none;text-align:center;padding:0 16px}
@@ -134,7 +135,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #jump,#dive{position:fixed;right:22px;bottom:28px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:14px;display:none}
 #dive{bottom:110px}
 #map{position:fixed;left:14px;top:58px;border-radius:50%;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.35);transition:opacity .4s}
-@media(max-width:640px){#map{top:54px;left:12px}}
+@media(max-width:640px){#map{top:12px;left:12px}#clock{top:132px;left:12px}}
 #mounts{position:fixed;right:22px;bottom:192px;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,247,236,.4);background:rgba(30,27,58,.35);font-size:12px;display:none}
 #mountMenu{position:fixed;right:12px;top:62px;display:none;flex-direction:column;gap:6px;padding:8px;border-radius:16px;background:rgba(30,27,58,.82);border:1px solid rgba(255,247,236,.25);backdrop-filter:blur(8px);z-index:6;min-width:230px}
 #mountMenu.open{display:flex}
@@ -163,6 +164,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="mountMenu" role="menu" aria-label="Mounts">
   <button id="mDragon" role="menuitem"><b>Dragon</b><small>Call Nila</small><i>F</i></button>
   <button id="mScoot" role="menuitem"><b>Sea scooter</b><small>Use in the water</small><i>R</i></button>
+  <button id="mView" role="menuitem"><b>Camera</b><small>First person</small><i>V</i></button>
 </div>
 <div id="padPanel"><div class="pinner"><canvas id="padQR2" width="148" height="148" aria-label="QR code to open the phone controller"></canvas>
   <div class="ptext"><b>Phone controller</b><span>Scan with your phone to connect</span><span class="pstat" id="padStatus2"></span><button id="padClose">Close</button></div></div></div>

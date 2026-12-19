@@ -32,6 +32,7 @@ import {lakeAt} from './castleplan.js';
 import {groundH} from './terrain.js';
 import {WORLD_R} from './island.js';
 import {updateCastle} from './castle.js';
+import {updateHero,heroCamera} from './hero.js';
 import {updateAmbience} from './ambience.js';
 import {checkDoors} from './interiors.js';
 import {gear,glideStep,canGlide,openGlider,closeGlider,fallHint,updateGear} from './gear.js';
@@ -87,7 +88,7 @@ export function frame(){
       if(pl.ground){const hi=surfaceBelow(pl.x,pl.z,pl.y+.3);if(hi>sf)sf=hi}
       const gy=Math.max((onj?JET.y+.07:hh),sf)+1.7,stand=hh>-1.35||onj||sf>-1e9;
       pl.vy-=12*dt;pl.y+=pl.vy*dt;
-      if(stand&&pl.y<=gy){if(gy-pl.y>.3&&pl.vy<=0)pl.y+=(gy-pl.y)*Math.min(1,dt*6);else pl.y=gy;pl.vy=0;pl.ground=true}else if(!stand)pl.ground=false;
+      if(stand&&pl.y<=gy){if(gy-pl.y>.3&&pl.vy<=0)pl.y+=(gy-pl.y)*Math.min(1,dt*6);else pl.y=gy;pl.vy=0;pl.ground=true}else if(!stand||pl.y>gy+.35)pl.ground=false;
       if(len>.1&&pl.ground)pl.bob+=dt*(run?13:9);
       if(!pl.ground){fallHint();if(upEdge&&canGlide())openGlider()}
     }
@@ -97,7 +98,7 @@ export function frame(){
   camera.position.set(pl.x,pl.y+(pl.swim?(pl.y>(pl.surf??SURF)-.1?Math.sin(T*1.3)*.09:Math.sin(pl.bob)*.04):Math.sin(pl.bob)*.045),pl.z);
   camera.rotation.set(0,0,0);camera.rotateY(pl.yaw);camera.rotateX(pl.pitch);if(gear.bank)camera.rotateZ(gear.bank);
   if(ride.on&&ride.roll)camera.rotateZ(ride.roll);
-  updateDragon(dt,T);rideCamera();updateWaterFx(dt);
+  updateDragon(dt,T);rideCamera();updateHero(dt);heroCamera();updateWaterFx(dt);
   /* test hook: a fixed camera for screenshots (window.__cam=[x,y,z, lookX,lookY,lookZ]) */
   if(window.__cam){const c=window.__cam;camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5])}
   if(!started&&STATE.ready)cinematic(T);
