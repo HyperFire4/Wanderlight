@@ -8,8 +8,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {scene,camera} from './scene.js';
 import {pl,started} from './player.js';
-import {gear,GRIPS} from './gear.js';
-import {ride,riderFrame} from './dragon.js';
+import {gear,GRIPS,setGlideHands} from './gear.js';
+import {ride,riderFrame,dragonBack} from './dragon.js';
 import {pushOut,surfaceBelow} from './solids.js';
 import {groundH} from './terrain.js';
 import {clamp} from './util.js';
@@ -110,7 +110,7 @@ function setup(g){model=g.scene;scene.add(holder);tilt.add(model);
   for(const c of g.animations){const n=c.name.split('|').pop().toLowerCase();if(n==='attack')continue;HERO.act[n]=mixer.clipAction(c)}
   for(const c of clips()){const a=mixer.clipAction(c);if(!c.loopMode){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}HERO.act[c.name]=a}
   for(const [b,r] of REST){b.quaternion.copy(r.q);b.position.copy(r.p)}
-  swordToBack();buildSaddle();
+  swordToBack();
   HERO.holder=holder;HERO.ready=true;play('idle',0);
   fetch('./hero_anims.json').then(r=>r.json()).then(j=>{HERO.speed=j.speed;for(const c of j.clips){const clip=THREE.AnimationClip.parse(c);
       const a=mixer.clipAction(clip);if(/^(jumpStart|land)$/.test(clip.name)){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}
@@ -137,28 +137,6 @@ function swordToBack(){const sw=model.getObjectByName('Sword');if(!sw)return;let
 function play(n,fade=.2){const a=HERO.act[n];if(!a||HERO.state===n)return;const prev=cur;HERO.state=n;cur=a;
   a.enabled=true;a.reset();if(n==='jumpStart'&&HERO.mocap)a.time=.03;a.setEffectiveTimeScale(1);a.setEffectiveWeight(1);a.play();if(prev&&fade>0)prev.crossFadeTo(a,fade,false);else if(prev)prev.stop()}
 
-/* ---------- the saddle on Nila: leather seat with pommel and cantle, a blanket over her back, stirrups ---------- */
-const saddle=new THREE.Group();saddle.visible=false;const SADDLE={L:new THREE.Object3D(),R:new THREE.Object3D(),FL:new THREE.Object3D(),FR:new THREE.Object3D()};
-function buildSaddle(){const leather=new THREE.MeshLambertMaterial({color:'#5b3421'}),dark=new THREE.MeshLambertMaterial({color:'#2e1a12'}),
-    gold=new THREE.MeshLambertMaterial({color:'#d9a93a',emissive:'#3a2508'}),cloth=new THREE.MeshLambertMaterial({color:'#7c1419',side:THREE.DoubleSide});
-  const add=(g,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;saddle.add(o);return o};
-  /* blanket draped over the back, gold edge */
-  add(new THREE.CylinderGeometry(.78,.78,1.4,20,1,true,-1.2,2.4).rotateX(Math.PI/2).rotateZ(Math.PI/2),cloth,0,-.9,0);
-  for(const e of[-1,1])add(new THREE.CylinderGeometry(.8,.8,.07,20,1,true,-1.2,2.4).rotateX(Math.PI/2).rotateZ(Math.PI/2),gold,0,-.9,e*.69);
-  /* seat: a dished leather pad, a raised pommel in front with a horn, a curved cantle behind */
-  add(new THREE.SphereGeometry(.5,16,8,0,Math.PI*2,Math.PI*.55,Math.PI*.45).scale(.62,.6,.95),leather,0,.18,0);
-  add(new THREE.BoxGeometry(.5,.08,.9),leather,0,-.08,0);
-  add(new THREE.CylinderGeometry(.05,.07,.34,10),dark,0,.1,.42,.25);
-  add(new THREE.SphereGeometry(.075,10,8),gold,0,.29,.46);
-  add(new THREE.TorusGeometry(.21,.05,6,16,Math.PI).rotateZ(0),leather,0,.02,-.4,0,0,0);
-  add(new THREE.BoxGeometry(.46,.3,.07),leather,0,.1,-.43,-.25);
-  /* stirrups hanging on straps */
-  for(const sx of[-1,1]){add(new THREE.BoxGeometry(.04,.62,.05),dark,sx*.33,-.36,.12,0,0,sx*-.12);
-    add(new THREE.TorusGeometry(.08,.016,6,12).rotateY(Math.PI/2),gold,sx*.37,-.7,.12)}
-  /* where the hands hold (each side of the pommel) and where the feet rest */
-  SADDLE.R.position.set(-.09,.22,.42);SADDLE.L.position.set(.09,.22,.42);SADDLE.FR.position.set(-.37,-.66,.16);SADDLE.FL.position.set(.37,-.66,.16);
-  saddle.add(SADDLE.L,SADDLE.R,SADDLE.FL,SADDLE.FR);scene.add(saddle)}
-
 /* ---------- two-bone IK: put a hand (or foot) on a target, elbow (or knee) bent toward a pole ---------- */
 const _ia=new THREE.Vector3(),_ib=new THREE.Vector3(),_ic=new THREE.Vector3(),_it=new THREE.Vector3(),_id=new THREE.Vector3(),_ip=new THREE.Vector3(),_ie=new THREE.Vector3();
 function aimW(b,child,dir){b.getWorldPosition(_a);child.getWorldPosition(_c);_c.sub(_a).normalize();_q.setFromUnitVectors(_c,_d.copy(dir).normalize());worldRot(b,_q)}
@@ -176,14 +154,16 @@ function charDir(x,y,z,out){holder.getWorldQuaternion(_hq);return out.set(x,y,z)
 
 /* ---------- each frame ---------- */
 const last={x:0,y:0,z:0},rf={p:new THREE.Vector3(),q:new THREE.Quaternion()},qY=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
-let face=0,air=0,jumpT=9,wasGround=true,spd=0,tiltX=0,headHidden=false,fallV=0;
+let face=0,air=0,jumpT=9,wasGround=true,spd=0,tiltX=0,headHidden=false,fallV=0,footLift=0;
+const palm=(h,m,out)=>{h.getWorldPosition(out);m.getWorldPosition(_ib);return out.lerp(_ib,.55)};
 const _g1=new THREE.Vector3(),_g2=new THREE.Vector3(),_pole=new THREE.Vector3(),_hp=new THREE.Vector3();
 export function toggleHeroView(){HERO.view=HERO.view==='first'?'third':'first';try{localStorage.setItem('wl.view',HERO.view)}catch(e){}return HERO.view}
 export function updateHero(dt){if(!HERO.ready)return;
   holder.visible=started||!!window.__heroShow;
   const vx=(pl.x-last.x)/Math.max(dt,1e-3),vz=(pl.z-last.z)/Math.max(dt,1e-3),vy=(pl.y-last.y)/Math.max(dt,1e-3);last.x=pl.x;last.y=pl.y;last.z=pl.z;
   const hs=Math.hypot(vx,vz);spd+=(Math.min(hs,30)-spd)*Math.min(1,dt*8);
-  const first=HERO.view==='first'&&!ride.on,moving=spd>.6,M=HERO.mocap;
+  /* the scooter is always ridden in first person */
+  const first=(HERO.view==='first'||(gear.scoot&&pl.swim))&&!ride.on,moving=spd>.6,M=HERO.mocap;
   /* which way the body faces: the look direction in first person, the travel direction in third */
   let want=pl.yaw+Math.PI;if(!first&&!ride.on&&moving&&!gear.glide&&!gear.scoot)want=Math.atan2(vx,vz);
   let d=want-face;d=Math.atan2(Math.sin(d),Math.cos(d));face+=d*Math.min(1,dt*(first?30:9));
@@ -215,15 +195,14 @@ export function updateHero(dt){if(!HERO.ready)return;
   mixer.update(dt);
   /* place the body */
   tiltX+=(tx-tiltX)*Math.min(1,dt*5);
-  const dragonUp=riderFrame(rf.p,rf.q);
-  if(dragonUp){saddle.visible=true;saddle.position.copy(rf.p);saddle.quaternion.copy(rf.q).multiply(qY);saddle.updateMatrixWorld(true)}else saddle.visible=false;
-  if(anchor==='seat'&&dragonUp){holder.position.copy(rf.p);holder.quaternion.copy(rf.q).multiply(qY);tilt.rotation.set(0,0,0);tilt.position.set(0,0,0);model.position.set(-hipsRest.x,-hipsRest.y,-hipsRest.z);
-    /* sit his hips into the seat, whatever height the sitting clip puts them at */
-    holder.updateMatrixWorld(true);B.Hips.getWorldPosition(_hp);holder.worldToLocal(_hp);model.position.y-=_hp.y-.12;model.position.z-=_hp.z+.02;holder.updateMatrixWorld(true);
-    /* legs astride the saddle with feet in the stirrups, hands on the pommel */
+  /* on Nila: sitting straight on her back (the seat point is found on her body, see dragonBack) */
+  if(anchor==='seat'&&riderFrame(rf.p,rf.q)){dragonBack(rf.p,rf.q);holder.position.copy(rf.p);holder.quaternion.copy(rf.q).multiply(qY);tilt.rotation.set(0,0,0);tilt.position.set(0,0,0);model.position.set(-hipsRest.x,-hipsRest.y,-hipsRest.z);
+    /* hip joint ~9 cm above her back, whatever height the sitting clip puts it at */
+    holder.updateMatrixWorld(true);B.Hips.getWorldPosition(_hp);holder.worldToLocal(_hp);model.position.y-=_hp.y-.09;model.position.z-=_hp.z;holder.updateMatrixWorld(true);
+    /* legs astride, hugging her sides; hands resting on her back in front */
     for(const [S,sg] of [['Left',1],['Right',-1]]){
-      ik(B[S+'UpLeg'],B[S+'Leg'],B[S+'Foot'],SADDLE[sg>0?'FL':'FR'].getWorldPosition(_g1),charPt(B[S+'Leg'],sg*.6,.1,.9,_pole));
-      ik(B[S+'Arm'],B[S+'ForeArm'],B[S+'Hand'],SADDLE[sg>0?'L':'R'].getWorldPosition(_g1),charPt(B[S+'ForeArm'],sg*.6,-.6,-.3,_pole))}}
+      ik(B[S+'UpLeg'],B[S+'Leg'],B[S+'Foot'],charPt(B.Hips,sg*.42,-.62,.22,_g1),charPt(B[S+'Leg'],sg*.5,.2,.9,_pole));
+      ik(B[S+'Arm'],B[S+'ForeArm'],B[S+'Hand'],charPt(B.Hips,sg*.2,.02,.42,_g1),charPt(B[S+'ForeArm'],sg*.7,-.3,-.4,_pole))}}
   else if(anchor==='water'){holder.position.set(pl.x,(pl.surf??.35)-.35+yOff,pl.z);holder.quaternion.setFromAxisAngle(_a.set(0,1,0),face);
     tilt.rotation.set(tiltX,0,0);tilt.position.set(0,0,0);model.position.set(-eyeRest.x,0,-eyeRest.z);
     /* first person in the water: slide the body so his head sits just behind and below the camera, wherever the stroke puts it */
@@ -231,11 +210,19 @@ export function updateHero(dt){if(!HERO.ready)return;
       holder.position.x+=pl.x-fx*.28-_c.x;holder.position.y+=pl.y-.18-_c.y;holder.position.z+=pl.z-fz*.28-_c.z}}
   else{holder.position.set(pl.x,pl.y+yOff,pl.z);holder.quaternion.setFromAxisAngle(_a.set(0,1,0),face);
     tilt.rotation.set(tiltX,0,gear.glide?-gear.bank*.6:0);tilt.position.set(0,0,0);model.position.set(-eyeRest.x,-eyeRest.y,-eyeRest.z);
-    /* hands on the glider risers or the scooter grips */
-    const G=gear.glide?GRIPS.glide:gear.scoot&&pl.swim?GRIPS.scoot:null;
+    /* gliding: the riser handles come to his hands (wherever the hanging animation puts them) */
+    if(gear.glide){holder.updateMatrixWorld(true);setGlideHands(palm(B.LeftHand,B.LeftHandMiddle1,_g1),palm(B.RightHand,B.RightHandMiddle1,_g2))}
+    /* scooter: hands on its grips */
+    const G=gear.scoot&&pl.swim?GRIPS.scoot:null;
     if(G&&G[0]&&G[0].parent&&G[0].parent.visible!==false){holder.updateMatrixWorld(true);
       for(const [S,sg,gi] of [['Left',1,0],['Right',-1,1]])
         ik(B[S+'Arm'],B[S+'ForeArm'],B[S+'Hand'],G[gi].getWorldPosition(_g1),charPt(B[S+'ForeArm'],sg*.8,gear.glide?0:-.7,gear.glide?-.4:-.2,_pole))}}
+  /* feet on the floor: lift the body if a sole would dip below the ground (mocap foot heights don't match exactly) */
+  if(anchor==='eye'&&!gear.glide&&!(gear.scoot&&pl.swim)&&pl.ground){holder.updateMatrixWorld(true);let low=1e9;
+    for(const [f,t] of [['LeftFoot','LeftToeBase'],['RightFoot','RightToeBase']]){B[f].getWorldPosition(_g1);low=Math.min(low,_g1.y-.095);B[t].getWorldPosition(_g1);low=Math.min(low,_g1.y-.035)}
+    const need=(pl.y-1.7)-low;footLift=need>footLift?Math.min(need,.3):footLift+(Math.max(need,0)-footLift)*Math.min(1,dt*6);}
+  else footLift+=(0-footLift)*Math.min(1,dt*6);
+  if(anchor==='eye'){holder.position.y+=footLift;if(first)FADE.lift=footLift}
   /* first person: no head (it would fill the view), and the body near the eye fades out (see the shader patch) */
   const hide=first;if(hide!==headHidden){headHidden=hide;headBone.scale.setScalar(hide?.001:1)}
   FADE.r.value=first&&anchor==='eye'?.34:0;
@@ -253,7 +240,7 @@ export function heroFirstPerson(dt){FADE.c.value.copy(camera.position);if(!HERO.
 
 /* third-person camera: over the shoulder, orbiting with the look direction, pulled in by walls and rock */
 const cam={x:0,y:0,z:0,vy:0};let camK=1;const _t=new THREE.Vector3(),_v=new THREE.Vector3();
-export function heroCamera(){if(!HERO.ready||HERO.view!=='third'||ride.on||!started||window.__cam)return;
+export function heroCamera(){if(!HERO.ready||HERO.view!=='third'||ride.on||!started||window.__cam||(gear.scoot&&pl.swim))return;
   const cp=Math.cos(pl.pitch),dist=gear.glide?6:pl.swim?4:3.4;_v.set(Math.sin(pl.yaw)*cp,-Math.sin(pl.pitch),Math.cos(pl.yaw)*cp);
   const rx=Math.cos(pl.yaw),rz=-Math.sin(pl.yaw),sh=gear.glide?0:.45;
   _t.set(pl.x+rx*sh,pl.y+(pl.swim?.1:-.12)+(gear.glide?-.6:0),pl.z+rz*sh);

@@ -334,7 +334,17 @@ export function rideStep(dt,mx,mz,run,up,down,upEdge){
 /* where the rider's hips sit, and the saddle's orientation (for the player character) */
 export function riderFrame(pos,quat){if(!grp||!grp.visible)return false;place();if(GLB.ready&&GLB.seatBone){GLB.seatBone.getWorldPosition(pos);pos.add(_r.set(0,RIDE_H,-.6).applyEuler(grp.rotation))}
   else pos.copy(SEAT).applyEuler(grp.rotation).add(grp.position).add(_r.set(0,-.85,0));quat.copy(grp.quaternion);return true}
-const _r=new THREE.Vector3();export let RIDE_H=1.0;export function setRideH(v){RIDE_H=v}
+const _r=new THREE.Vector3();export let RIDE_H=1.0;
+/* the rider sits straight on her back: cast a few rays down onto her body (skinned, so it follows the pose) and use
+   the body surface, not the spines. Rays are costly on a skinned mesh, so it's measured when the gait changes and every few seconds */
+const _rc=new THREE.Raycaster(),_up=new THREE.Vector3(),_o=new THREE.Vector3(),_dn=new THREE.Vector3(),_sd=new THREE.Vector3();let backOff=null,backKey='',backT=0;
+export function dragonBack(pos,quat){if(!GLB.ready||!GLB.root)return;_up.set(0,1,0).applyQuaternion(quat);const now=performance.now();
+  if(backOff===null||backKey!==D.mode||now-backT>3000){backKey=D.mode;backT=now;GLB.root.updateMatrixWorld(true);let best=Infinity;
+    for(const sx of[-.22,0,.22]){_sd.set(sx,0,0).applyQuaternion(quat);_o.copy(pos).add(_sd).addScaledVector(_up,4);_rc.set(_o,_dn.copy(_up).negate());_rc.far=8;
+      let top=-Infinity;for(const h of _rc.intersectObject(GLB.root,true)){const off=4-h.distance;if(off<1.4&&off>-3&&off>top)top=off}
+      if(top>-Infinity)best=Math.min(best,top)}
+    if(best<Infinity)backOff=backOff===null?best:backOff+(best-backOff)*.6}
+  if(backOff!==null)pos.addScaledVector(_up,backOff)}export function setRideH(v){RIDE_H=v}
 function place(){grp.position.set(D.x,D.y,D.z);grp.rotation.set(D.pitch*(D.mode==='walk'?1:.85),D.yaw,D.roll,'YXZ');grp.updateMatrixWorld()}
 const SEAT=new THREE.Vector3(0,3.0,-2.7);
 const _s=new THREE.Vector3();

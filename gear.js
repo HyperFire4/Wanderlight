@@ -11,6 +11,15 @@ import {$,clamp,MOBILE} from './util.js';
 export const gear={vmax:0,glide:false,scoot:false,v:0,bank:0,lastYaw:0,hinted:false};
 /* hand holds for the player character: [left, right] */
 export const GRIPS={glide:[null,null],scoot:[null,null]};
+let riserGeo=null;const TOG=[],_gh=new THREE.Vector3();
+/* put the riser handles at the hands (world points); null puts them where hands would be */
+/* the hands are measured before the rig moves this frame, so they're kept and applied at the end of updateGear */
+const HANDP=[null,null].map(()=>new THREE.Vector3());let handsSet=false;
+export function setGlideHands(L,R){if(L&&R){HANDP[0].copy(L);HANDP[1].copy(R);handsSet=true}else handsSet=false}
+function applyGlideHands(L,R){if(!riserGeo)return;rig.updateMatrixWorld(true);const pa=riserGeo.attributes.position;
+  [[L,-1],[R,1]].forEach(([p,sg],i)=>{if(p)_gh.copy(wing.worldToLocal(_gh.copy(p)));else _gh.set(sg*.3,-6.3,.15);
+    pa.setXYZ(i*2,sg*.55,-5.2,.1);pa.setXYZ(i*2+1,_gh.x,_gh.y+.06,_gh.z);TOG[i].position.copy(_gh);TOG[i].lookAt(wing.localToWorld(new THREE.Vector3(sg*.55,-5.2,.1)));TOG[i].rotateX(Math.PI/2)});
+  pa.needsUpdate=true}
 let rig,pivot,hands,lastYawS=0,props=[],wing,scooter,lamp=null,openT=0,hum=null,humG=null;
 
 function say(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('show');clearTimeout(say.t);say.t=setTimeout(()=>el.classList.remove('show'),3400)}
@@ -36,12 +45,16 @@ export function initGear(){
   const lp=[],att=[];for(const s of[-1,1])for(let k=0;k<7;k++){const a=s*(.08+k*.135)*half,r=R-.05;for(const z of[-.8,.5])att.push([s,Math.sin(a)*r,Math.cos(a)*r-R,z])}
   /* lines: canopy -> riser splits about 1.6 m above the harness -> carabiner */
   for(const [s,x,y,z] of att){lp.push(x,y,z, s*.55,-5.2,.1)}
-  for(const s of[-1,1])lp.push(s*.55,-5.2,.1, s*.32,-6.95,.15);
+
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));
   wing.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:'#2a2547',transparent:true,opacity:.55})));
-  for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(.06,.018,6,12),new THREE.MeshLambertMaterial({color:'#e8e2d4'}));h.position.set(s*.32,-6.95,.15);wing.add(h)}
-  /* where the hands hold: half a metre up each riser, and the scooter's grips (x: + is the right hand) */
-  for(const sg of[-1,1]){const m=new THREE.Object3D();m.position.set(sg*.36,-6.5,.14);wing.add(m);GRIPS.glide[sg>0?1:0]=m}
+  /* risers: from each line split down to a handle in each hand. They follow the hands (setGlideHands), so he always holds them */
+  riserGeo=new THREE.BufferGeometry();riserGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(12),3));
+  const riser=new THREE.LineSegments(riserGeo,new THREE.LineBasicMaterial({color:'#1d1a33'}));riser.frustumCulled=false;wing.add(riser);
+  const hm=new THREE.MeshLambertMaterial({color:'#e8e2d4'}),hd=new THREE.MeshLambertMaterial({color:'#2a2547'});
+  for(const sg of[-1,1]){const t=new THREE.Group();t.add(new THREE.Mesh(new THREE.CapsuleGeometry(.03,.11,4,8).rotateZ(Math.PI/2),hd));
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.012,6,12),hm);ring.position.y=.06;t.add(ring);wing.add(t);TOG.push(t)}
+  applyGlideHands(null,null);
   wing.position.set(0,6.95,-.15);wing.visible=false;
   /* underwater scooter: sleek pearl hull, twin glowing thrusters, swept fins, lit visor */
   hands=new THREE.Group();rig.add(hands);scooter=new THREE.Group();hands.add(scooter);
@@ -113,6 +126,7 @@ export function updateGear(dt,T){
   if(scooter.visible){for(const p of props){p.blade.rotation.z+=dt*40;p.blade2.rotation.z=p.blade.rotation.z+Math.PI/2;p.core.material.opacity=.35+.55*Math.min(1,moving/12)}scooter.position.y=-.72+Math.sin(T*3)*.012;scooter.rotation.z=-clamp(gear.turn||0,-.3,.3)}
   if(scooter.visible&&!lamp){lamp=new THREE.SpotLight('#cff6ff',0,38,.5,.55,1.2);lamp.position.set(0,0,-.7);const tgt=new THREE.Object3D();tgt.position.set(0,-.6,-10);scooter.add(lamp,tgt);lamp.target=tgt}
   if(lamp)lamp.intensity=scooter.visible?Math.PI*4:0;
+  if(gear.glide)applyGlideHands(handsSet?HANDP[0]:null,handsSet?HANDP[1]:null);
   const fov=70+(gear.glide?clamp((gear.v-9)*.9,0,14):0)+(scooter.visible?clamp(moving*.6,0,7):0);
   if(Math.abs(fov-fovNow)>.05){fovNow+=(fov-fovNow)*Math.min(1,dt*3);camera.fov=fovNow;camera.updateProjectionMatrix()}
   if(ac&&!hum){try{hum=ac.createOscillator();const f=ac.createBiquadFilter();humG=ac.createGain();hum.type='sawtooth';hum.frequency.value=90;f.type='lowpass';f.frequency.value=380;humG.gain.value=0;hum.connect(f);f.connect(humG);humG.connect(master);hum.start()}catch(e){hum=null}}
