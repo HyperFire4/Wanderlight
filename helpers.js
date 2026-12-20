@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {C,DETAIL,rnd,vn} from './util.js';
 import {GLOW,TIME,scene} from './scene.js';
 import {H} from './island.js';
+import {addProp} from './solids.js';
 
 export function merge(parts){
   const pos=[],nor=[],uv=[],col=[],c=new THREE.Color();
@@ -58,8 +59,12 @@ export function plant(parts,pts,o={}){
   const sc=o.scale||(()=>1),tilt=o.tilt||0,sink=o.sink??.15,maxDist=o.maxDist||1e9,shadow=o.shadow!==false;
   for(const p of parts){const g=p.geo;g.computeBoundingSphere();const bs=g.boundingSphere;
     g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,bs.center.y,0),CELL*.72+(bs.radius+Math.hypot(bs.center.x,bs.center.z))*1.45)}
+  /* solid trunks and boulders for the player: radius from the geometry near the ground, height from its bounding box */
+  let col=null;if(o.collide){const g=parts[0].geo,pa=g.attributes.position,rs=[];let ymax=0,ymin=1e9;
+    for(let i=0;i<pa.count;i++){const y=pa.getY(i);ymax=Math.max(ymax,y);ymin=Math.min(ymin,y);if(o.collide==='rock'||(y>.3&&y<1.3))rs.push(Math.hypot(pa.getX(i),pa.getZ(i)))}
+    rs.sort((a,b)=>a-b);col={r:o.collide==='rock'?rs[Math.floor(rs.length*.8)]*.82:Math.max(.12,rs[Math.floor(rs.length*.5)]||.2),h:o.collide==='rock'?ymax:Math.min(ymax,4),lo:ymin}}
   const cells=new Map();
-  pts.forEach(p=>{const s=sc();E.set((Math.random()-.5)*tilt,o.yaw?o.yaw(p):Math.random()*Math.PI*2,(Math.random()-.5)*tilt,'YXZ');
+  pts.forEach(p=>{const s=sc();if(col)addProp(p[0],p[1]-(o.sink??.15)+col.lo*s,p[2],col.r*s,p[1]-(o.sink??.15)+col.h*s);E.set((Math.random()-.5)*tilt,o.yaw?o.yaw(p):Math.random()*Math.PI*2,(Math.random()-.5)*tilt,'YXZ');
     const key=Math.floor((p[0]+280)/CELL)+','+Math.floor((p[2]+280)/CELL);
     if(!cells.has(key))cells.set(key,[]);cells.get(key).push([p,s,E.x,E.y,E.z,parts.map((_,j)=>o.color?o.color(j,p):vary(.12))])});
   for(const [key,list] of cells){const [ci,cj]=key.split(',').map(Number),cx=(ci+.5)*CELL-280,cz=(cj+.5)*CELL-280;

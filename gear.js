@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import {camera,scene} from './scene.js';
 import {H,PEAK,WORLD_R} from './island.js';
-import {pushOut,surfaceBelow} from './solids.js';
+import {pushOut,surfaceBelow,pushProps} from './solids.js';
 import {JET,onJetty} from './worldplan.js';
 import {pl,SURF} from './player.js';
 import {ac,master,soundOn} from './audio.js';
 import {$,clamp,MOBILE} from './util.js';
 
 export const gear={vmax:0,glide:false,scoot:false,v:0,bank:0,lastYaw:0,hinted:false};
+/* hand holds for the player character: [left, right] */
+export const GRIPS={glide:[null,null],scoot:[null,null]};
 let rig,pivot,hands,lastYawS=0,props=[],wing,scooter,lamp=null,openT=0,hum=null,humG=null;
 
 function say(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('show');clearTimeout(say.t);say.t=setTimeout(()=>el.classList.remove('show'),3400)}
@@ -38,6 +40,8 @@ export function initGear(){
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));
   wing.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:'#2a2547',transparent:true,opacity:.55})));
   for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(.06,.018,6,12),new THREE.MeshLambertMaterial({color:'#e8e2d4'}));h.position.set(s*.32,-6.95,.15);wing.add(h)}
+  /* where the hands hold: half a metre up each riser, and the scooter's grips (x: + is the right hand) */
+  for(const sg of[-1,1]){const m=new THREE.Object3D();m.position.set(sg*.36,-6.5,.14);wing.add(m);GRIPS.glide[sg>0?1:0]=m}
   wing.position.set(0,6.95,-.15);wing.visible=false;
   /* underwater scooter: sleek pearl hull, twin glowing thrusters, swept fins, lit visor */
   hands=new THREE.Group();rig.add(hands);scooter=new THREE.Group();hands.add(scooter);
@@ -59,7 +63,8 @@ export function initGear(){
   for(const s of[-1,1]){const fin=new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,-.1),new THREE.Vector3(s*.3,-.06,.32),new THREE.Vector3(0,0,.3)]),pearl);fin.material.side=THREE.DoubleSide;fin.position.y=-.06;scooter.add(fin)}
   const tail=new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,.05),new THREE.Vector3(0,.2,.45),new THREE.Vector3(0,0,.45)]),pearl);tail.position.y=.08;scooter.add(tail);
   for(const s of[-1,1]){const grip=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.1,4,8).rotateZ(Math.PI/2),dark);grip.position.set(s*.27,.1,.28);
-    const post=new THREE.Mesh(new THREE.BoxGeometry(.03,.1,.03),dark);post.position.set(s*.2,.06,.28);scooter.add(grip,post)}
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.03,.1,.03),dark);post.position.set(s*.2,.06,.28);scooter.add(grip,post);
+    const m=new THREE.Object3D();m.position.set(s*.27,.1,.3);scooter.add(m);GRIPS.scoot[s>0?1:0]=m}
   const lampLens=new THREE.Mesh(new THREE.CircleGeometry(.07,16),new THREE.MeshBasicMaterial({color:'#e9fdff'}));lampLens.position.set(0,-.02,-.66);lampLens.rotation.y=Math.PI;scooter.add(lampLens);
   scooter.position.set(0,-.72,-1.3);scooter.rotation.x=.18;scooter.scale.setScalar(.85);scooter.visible=false;
 }
@@ -88,7 +93,7 @@ export function glideStep(dt,mx,mz,run){
   if(r<WORLD_R){pl.x=nx;pl.z=nz}
   pl.vx=-sy*gear.v;pl.vz=-cy*gear.v;pl.y+=vy*dt;pl.vy=vy;
   const yr=(pl.yaw-gear.lastYaw)/Math.max(dt,1e-3);gear.lastYaw=pl.yaw;gear.bank+=(clamp(-yr*.22,-.45,.45)-gear.bank)*Math.min(1,dt*3);
-  const h=H(pl.x,pl.z),deck=onJetty(pl.x,pl.z)?JET.y+.07:-99,sf=surfaceBelow(pl.x,pl.z,pl.y-1.2),ground=Math.max(h,deck,sf);pushOut(pl,.6);
+  const h=H(pl.x,pl.z),deck=onJetty(pl.x,pl.z)?JET.y+.07:-99,sf=surfaceBelow(pl.x,pl.z,pl.y-1.2),ground=Math.max(h,deck,sf);pushOut(pl,.6);pushProps(pl,.5);
   if((ground>-1.35||sf>-1e9)&&pl.y-1.7<=ground+.15){gear.glide=false;pl.y=ground+1.7;pl.vy=0;pl.ground=true;pl.vx=pl.vz=0;say('Landed')}
   else if(ground<=-1.35&&pl.y<=SURF+.5){gear.glide=false;pl.vy=-2.5}
 }

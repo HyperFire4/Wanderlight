@@ -332,7 +332,7 @@ export function rideStep(dt,mx,mz,run,up,down,upEdge){
   /* the rider sits between the shoulders */
   place();seat(_a);pl.x=_a.x;pl.y=_a.y;pl.z=_a.z;pl.swim=false;pl.ground=false;pl.vy=0;ride.roll=D.roll*.6}
 /* where the rider's hips sit, and the saddle's orientation (for the player character) */
-export function riderFrame(pos,quat){if(!grp)return false;place();if(GLB.ready&&GLB.seatBone){GLB.seatBone.getWorldPosition(pos);pos.add(_r.set(0,RIDE_H,-.6).applyEuler(grp.rotation))}
+export function riderFrame(pos,quat){if(!grp||!grp.visible)return false;place();if(GLB.ready&&GLB.seatBone){GLB.seatBone.getWorldPosition(pos);pos.add(_r.set(0,RIDE_H,-.6).applyEuler(grp.rotation))}
   else pos.copy(SEAT).applyEuler(grp.rotation).add(grp.position).add(_r.set(0,-.85,0));quat.copy(grp.quaternion);return true}
 const _r=new THREE.Vector3();export let RIDE_H=1.0;export function setRideH(v){RIDE_H=v}
 function place(){grp.position.set(D.x,D.y,D.z);grp.rotation.set(D.pitch*(D.mode==='walk'?1:.85),D.yaw,D.roll,'YXZ');grp.updateMatrixWorld()}

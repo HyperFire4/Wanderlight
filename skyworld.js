@@ -224,9 +224,9 @@ function flora(pts){if(!pts.length)return;
   const trees=[],bush=[],fern=[],tall=[];for(const p of pts){const u=R();(u<.42?trees:u<.52?tall:u<.78?bush:fern).push(p)}
   const leaf=a=>({mat:sway(new THREE.MeshLambertMaterial({vertexColors:true}),a,'leaf')});
   const half=Math.ceil(trees.length/2);
-  plant([{geo:pineGeo(true),...leaf(.2)}],trees.slice(0,half),{scale:()=>rr(1.2,2.3),maxDist:1500,sink:.4});
-  plant([{geo:pineGeo(false),...leaf(.2)}],trees.slice(half),{scale:()=>rr(1.1,2),maxDist:1500,sink:.4});
-  plant([{geo:cypressGeo(5),...leaf(.15)}],tall,{scale:()=>rr(1.2,2),maxDist:1500,sink:.3});
+  plant([{geo:pineGeo(true),...leaf(.2)}],trees.slice(0,half),{scale:()=>rr(1.2,2.3),maxDist:1500,sink:.4,collide:'trunk'});
+  plant([{geo:pineGeo(false),...leaf(.2)}],trees.slice(half),{scale:()=>rr(1.1,2),maxDist:1500,sink:.4,collide:'trunk'});
+  plant([{geo:cypressGeo(5),...leaf(.15)}],tall,{scale:()=>rr(1.2,2),maxDist:1500,sink:.3,collide:'trunk'});
   plant([{geo:bushGeo(3,true),mat:glowy(sway(new THREE.MeshLambertMaterial({map:PETAL,alphaTest:.5,side:THREE.DoubleSide,vertexColors:true}),.2,'leaf',true),.2,'leaf'),
     depth:new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:PETAL,alphaTest:.5})}],bush,{scale:()=>rr(1,2.4),color:()=>jit(FLORA[R()*FLORA.length|0],.2),maxDist:700,sink:.2});
   const ft=frondTex('#a8a8a8','#ffffff',18,.95);

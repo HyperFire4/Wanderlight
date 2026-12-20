@@ -188,7 +188,7 @@ export function buildCastle(){placeCastle();addCastleSolids();const M=mats(),Y=C
   P.forEach((g4,ci)=>{const all=g4.flat();if(!all.length)return;const patch={x:all.reduce((a,p)=>a+p[0],0)/all.length,z:all.reduce((a,p)=>a+p[2],0)/all.length,near:[],far:[],on:false};
     g4.forEach((pts,g)=>{if(!pts.length)return;const S=pts.map(()=>[sc[g](),co[g](),R()*6.2832]);let i=0;const from=CHUNKS.length;
       /* plant asks for the scale, then the turn, then the colour of each tree */
-      plant([kinds[g]],pts,{scale:()=>S[i][0],yaw:()=>S[i][2],color:()=>S[i++][1],maxDist:1e9,sink:g===2||g===3?.3:.4,tilt:.05});
+      plant([kinds[g]],pts,{scale:()=>S[i][0],yaw:()=>S[i][2],color:()=>S[i++][1],maxDist:1e9,sink:g===2||g===3?.3:.4,tilt:.05,collide:'trunk'});
       for(const c of CHUNKS.slice(from)){c.m.visible=false;patch.near.push(c.m)}
       if(g<3){const m=FARM[g],i0=m.userData.k;pts.forEach((p,k)=>{Q.setFromAxisAngle(UP,S[k][2]);M4.compose(V.set(p[0],p[1]-.4,p[2]),Q,SC.set(S[k][0],S[k][0],S[k][0]));m.setMatrixAt(i0+k,M4);m.setColorAt(i0+k,S[k][1])});
         m.userData.k+=pts.length;const saved=new Float32Array(m.instanceMatrix.array.subarray(i0*16,(i0+pts.length)*16));patch.far.push({m,i0,n:pts.length,saved})}});

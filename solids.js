@@ -68,3 +68,19 @@ export function pushOut(p,rad){let hit=false;
       if(dy>0&&dy/dd>.6)continue;   // standing on top is handled by surfaceBelow
       p.x=s.x+dx*k;p.y=s.y+dy*k;p.z=s.z+dz*k;hit=true}}}
   return hit}
+
+/* ---------- props: tree trunks and boulders. Only the player bumps into these (Nila flies through) ----------
+   each is an upright cylinder from y0 to top; low ones (knee height) can be stepped over, any can be stood on */
+const PROPS=new Map(),PS=8;export const PROPLIST=[];
+export function addProp(x,y0,z,r,top){const p={x,z,y0,top,r};PROPLIST.push(p);const i0=Math.floor((x-r)/PS),i1=Math.floor((x+r)/PS),j0=Math.floor((z-r)/PS),j1=Math.floor((z+r)/PS);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=i*65536+j;if(!PROPS.has(k))PROPS.set(k,[]);PROPS.get(k).push(p)}return p}
+const propsNear=(x,z)=>PROPS.get(Math.floor(x/PS)*65536+Math.floor(z/PS))||[];
+/* p is the eye: the body runs from p.y-1.7 (feet) to p.y+.1 */
+export function pushProps(p,rad){let hit=false;
+  for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)for(const s of PROPS.get((Math.floor(p.x/PS)+di)*65536+Math.floor(p.z/PS)+dj)||[]){
+    const feet=p.y-1.7;if(s.top<=feet+.45||s.y0>=p.y+.1)continue;
+    const dx=p.x-s.x,dz=p.z-s.z,d=Math.hypot(dx,dz),rr=s.r+rad;if(d>=rr)continue;
+    if(d<1e-4){p.x+=rr;continue}p.x=s.x+dx/d*rr;p.z=s.z+dz/d*rr;hit=true}
+  return hit}
+/* the top of a boulder under the player, if any, no higher than y */
+export function propBelow(x,z,y){let best=-Infinity;for(const s of propsNear(x,z)){if(s.top>y||s.top<=best)continue;if(Math.hypot(x-s.x,z-s.z)<s.r*.8)best=s.top}return best}

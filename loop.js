@@ -27,12 +27,12 @@ function cinematic(T){if(!cine)cine={x:pl.x,y:pl.y,z:pl.z,yaw:pl.yaw,pitch:pl.pi
   camera.position.set(x,y,z);camera.lookAt(Math.cos(t+.55)*90,14,Math.sin(t+.55)*90)}
 export function endCinematic(){if(cine){pl.x=cine.x;pl.y=cine.y;pl.z=cine.z;pl.yaw=cine.yaw;pl.pitch=cine.pitch;cine=null}}
 function toast(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),4200)}
-import {pushOut,surfaceBelow} from './solids.js';
+import {pushOut,surfaceBelow,pushProps,propBelow} from './solids.js';
 import {lakeAt} from './castleplan.js';
 import {groundH} from './terrain.js';
 import {WORLD_R} from './island.js';
 import {updateCastle} from './castle.js';
-import {updateHero,heroCamera} from './hero.js';
+import {updateHero,heroCamera,heroFirstPerson} from './hero.js';
 import {updateAmbience} from './ambience.js';
 import {checkDoors} from './interiors.js';
 import {gear,glideStep,canGlide,openGlider,closeGlider,fallHint,updateGear} from './gear.js';
@@ -73,7 +73,7 @@ export function frame(){
       if(sub&&!up&&!down&&Math.abs(mz)<.1)tvy+=.12;
       const k=Math.min(1,dt*(sc?1.6:3));pl.vx+=(tvx-pl.vx)*k;pl.vz+=(tvz-pl.vz)*k;pl.vy+=(tvy-pl.vy)*Math.min(1,dt*4);
       let nx=pl.x+pl.vx*dt,nz=pl.z+pl.vz*dt;if(Math.hypot(nx,nz)>WORLD_R){nx=pl.x;nz=pl.z;pl.vx=pl.vz=0}
-      pl.x=nx;pl.z=nz;pl.y+=pl.vy*dt;pushOut(pl,.5);
+      pl.x=nx;pl.z=nz;pl.y+=pl.vy*dt;pushOut(pl,.5);pushProps(pl,.4);
       let fl=(lk===null?groundH(pl.x,pl.z):surfaceBelow(pl.x,pl.z,pl.y+.6))+.6;
       if(gear.scoot&&lk===null){const sp=Math.sin(pl.pitch),cp=Math.cos(pl.pitch),fwd=1.3*cp+.72*sp,drop=.72*cp-1.3*sp+.35,ax=pl.x-Math.sin(pl.yaw)*fwd,az=pl.z-Math.cos(pl.yaw)*fwd;fl=Math.max(fl,groundH(ax,az)+drop,groundH(pl.x,pl.z)+.95)}
       if(pl.y<fl){pl.y=fl;pl.vy=Math.max(pl.vy,0)}
@@ -82,10 +82,10 @@ export function frame(){
     }else{
       const sp=(run?9:4.2)*dt;pl.vx=pl.vz=0;
       let nx=pl.x+(-sy*mz+cy*mx)*sp,nz=pl.z+(-cy*mz-sy*mx)*sp;if(Math.hypot(nx,nz)>WORLD_R){nx=pl.x;nz=pl.z}
-      pl.x=nx;pl.z=nz;pushOut(pl,.45);
-      const hh=H(pl.x,pl.z),onj=onJetty(pl.x,pl.z)&&pl.y>=deck-.4;let sf=surfaceBelow(pl.x,pl.z,pl.y-1.1);
+      pl.x=nx;pl.z=nz;pushOut(pl,.45);pushProps(pl,.32);
+      const hh=H(pl.x,pl.z),onj=onJetty(pl.x,pl.z)&&pl.y>=deck-.4;let sf=Math.max(surfaceBelow(pl.x,pl.z,pl.y-1.1),propBelow(pl.x,pl.z,pl.y-1.1));
       /* on steep island ground a quick stride can rise more than a step: if you were standing, keep climbing onto ground up to 2 m above your feet */
-      if(pl.ground){const hi=surfaceBelow(pl.x,pl.z,pl.y+.3);if(hi>sf)sf=hi}
+      if(pl.ground){const hi=Math.max(surfaceBelow(pl.x,pl.z,pl.y+.3),propBelow(pl.x,pl.z,pl.y-1.2));if(hi>sf)sf=hi}
       const gy=Math.max((onj?JET.y+.07:hh),sf)+1.7,stand=hh>-1.35||onj||sf>-1e9;
       pl.vy-=12*dt;pl.y+=pl.vy*dt;
       if(stand&&pl.y<=gy){if(gy-pl.y>.3&&pl.vy<=0)pl.y+=(gy-pl.y)*Math.min(1,dt*6);else pl.y=gy;pl.vy=0;pl.ground=true}else if(!stand||pl.y>gy+.35)pl.ground=false;
@@ -98,7 +98,7 @@ export function frame(){
   camera.position.set(pl.x,pl.y+(pl.swim?(pl.y>(pl.surf??SURF)-.1?Math.sin(T*1.3)*.09:Math.sin(pl.bob)*.04):Math.sin(pl.bob)*.045),pl.z);
   camera.rotation.set(0,0,0);camera.rotateY(pl.yaw);camera.rotateX(pl.pitch);if(gear.bank)camera.rotateZ(gear.bank);
   if(ride.on&&ride.roll)camera.rotateZ(ride.roll);
-  updateDragon(dt,T);rideCamera();updateHero(dt);heroCamera();updateWaterFx(dt);
+  updateDragon(dt,T);rideCamera();updateHero(dt);heroCamera();heroFirstPerson(dt);updateWaterFx(dt);
   /* test hook: a fixed camera for screenshots (window.__cam=[x,y,z, lookX,lookY,lookZ]) */
   if(window.__cam){const c=window.__cam;camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5])}
   if(!started&&STATE.ready)cinematic(T);

@@ -40,31 +40,31 @@ export const steps=[
       if(ok){kept[e.k].push(e.p);const k=key(x,z);if(!cell.has(k))cell.set(k,[]);cell.get(k).push(e)}}
     for(const k in kept)G[k]=kept[k];for(const k of['oak','birchG','birchY','cyp','mango','palm'])P[k]=G[k]}
    const keep=a=>a===P.pine?G.pine:G.pineT,pick=k=>[G.gul,G.jac,G.ban][k];
-   plant([{geo:pineGeo(false),...plainLeaf()}],keep(P.pine),{scale:()=>rnd(.75,1.3)});
-   plant([{geo:pineGeo(true),...plainLeaf()}],keep(P.pineT),{scale:()=>rnd(.8,1.35)});
-   plant([{geo:gulmoharGeo(4),...foliage(LEAFW,.22)}],pick(0),{scale:()=>rnd(.85,1.2)});
-   plant([{geo:jacarandaGeo(6),...foliage(LEAFW,.28)}],pick(1),{scale:()=>rnd(.85,1.2)});
-   plant([{geo:banyanGeo(2),...foliage(LEAF,.15)}],pick(2),{scale:()=>rnd(.8,1.05)});
-   plant([{geo:oakGeo(1),...foliage(LEAF,.2)}],P.oak,{scale:()=>rnd(.8,1.25)});
-   plant([{geo:birchGeo(true,5),...foliage(LEAF,.35)}],P.birchG,{scale:()=>rnd(.8,1.2)});
-   plant([{geo:birchGeo(false,9),...foliage(LEAF,.35)}],P.birchY,{scale:()=>rnd(.8,1.2)});
-   plant([{geo:cypressGeo(3),...plainLeaf(.2)}],P.cyp,{scale:()=>rnd(.8,1.3)});
-   plant([{geo:mangoGeo(7),...foliage(LEAF,.18)}],P.mango,{scale:()=>rnd(.85,1.2)});
+   plant([{geo:pineGeo(false),...plainLeaf()}],keep(P.pine),{scale:()=>rnd(.75,1.3),collide:'trunk'});
+   plant([{geo:pineGeo(true),...plainLeaf()}],keep(P.pineT),{scale:()=>rnd(.8,1.35),collide:'trunk'});
+   plant([{geo:gulmoharGeo(4),...foliage(LEAFW,.22)}],pick(0),{scale:()=>rnd(.85,1.2),collide:'trunk'});
+   plant([{geo:jacarandaGeo(6),...foliage(LEAFW,.28)}],pick(1),{scale:()=>rnd(.85,1.2),collide:'trunk'});
+   plant([{geo:banyanGeo(2),...foliage(LEAF,.15)}],pick(2),{scale:()=>rnd(.8,1.05),collide:'trunk'});
+   plant([{geo:oakGeo(1),...foliage(LEAF,.2)}],P.oak,{scale:()=>rnd(.8,1.25),collide:'trunk'});
+   plant([{geo:birchGeo(true,5),...foliage(LEAF,.35)}],P.birchG,{scale:()=>rnd(.8,1.2),collide:'trunk'});
+   plant([{geo:birchGeo(false,9),...foliage(LEAF,.35)}],P.birchY,{scale:()=>rnd(.8,1.2),collide:'trunk'});
+   plant([{geo:cypressGeo(3),...plainLeaf(.2)}],P.cyp,{scale:()=>rnd(.8,1.3),collide:'trunk'});
+   plant([{geo:mangoGeo(7),...foliage(LEAF,.18)}],P.mango,{scale:()=>rnd(.85,1.2),collide:'trunk'});
  }],
  ['Growing coconut palms',()=>{
    /* curved, ringed palms with broad fronds: tall S-curves, low leaners over the sand, gentle leans and clusters of three */
    const fm=new THREE.MeshLambertMaterial({map:PALMTEX2,alphaTest:.45,side:THREE.DoubleSide,vertexColors:true,emissive:'#12200a'}),tm=sway(new THREE.MeshLambertMaterial({vertexColors:true}),.1,'palm'),cm=sway(fm,.4,'palm',true),dm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:PALMTEX2,alphaTest:.45});
    const share=[.36,.22,.27,.15];let from=0;
    share.forEach((f,v)=>{const pts=P.palm.slice(Math.round(from*P.palm.length),Math.round((from+f)*P.palm.length));from+=f;
-     plant([{geo:palm2TrunkGeo(v),mat:tm},{geo:palm2CrownGeo(v),mat:cm,depth:dm}],pts,{scale:()=>rnd(.8,1.15),tilt:.06,sink:.15,yaw:p=>Math.atan2(-p[2],p[0])+(Math.random()-.5)*1.2,color:j=>j?jit('#ffffff',.12):vary(.1)})});
+     plant([{geo:palm2TrunkGeo(v),mat:tm},{geo:palm2CrownGeo(v),mat:cm,depth:dm}],pts,{collide:'trunk',scale:()=>rnd(.8,1.15),tilt:.06,sink:.15,yaw:p=>Math.atan2(-p[2],p[0])+(Math.random()-.5)*1.2,color:j=>j?jit('#ffffff',.12):vary(.1)})});
  }],
  ['Placing boulders, stones and bushes',()=>{
    const rmat=new THREE.MeshLambertMaterial({vertexColors:true});
    for(let v=0;v<4;v++){const rp=scatter(55,(x,z,h)=>h>-1.5&&(slope(x,z)>.45||h<1.6||Math.random()<.12)&&pathD(x,z)>2&&!onJetty(x,z));
-     plant([{geo:rockGeo(v*7.3,v%3),mat:rmat}],rp,{scale:()=>.35+Math.random()**2*2.4,tilt:.6,sink:.25})}
+     plant([{geo:rockGeo(v*7.3,v%3),mat:rmat}],rp,{scale:()=>.35+Math.random()**2*2.4,tilt:.6,sink:.25,collide:'rock'})}
    const cl=[];for(let i=0;i<26*DETAIL;i++){const p=scatter(1,(x,z,h)=>h>2&&h<30&&slope(x,z)>.25&&pathD(x,z)>3)[0];if(!p)continue;
      for(let k=0;k<5;k++){const x=p[0]+rnd(-3,3),z=p[2]+rnd(-3,3);cl.push([x,H(x,z),z])}}
-   plant([{geo:rockGeo(3.1,0),mat:rmat}],cl,{scale:()=>rnd(.3,1.4),tilt:.7,sink:.25});
+   plant([{geo:rockGeo(3.1,0),mat:rmat}],cl,{scale:()=>rnd(.3,1.4),tilt:.7,sink:.25,collide:'rock'});
    const pb=scatter(1400,(x,z,h)=>(h>-.6&&h<1.4)||(pathD(x,z)<2.4&&pathD(x,z)>.9),15);
    plant([{geo:rockGeo(9.9,1),mat:rmat,shadow:false}],pb,{scale:()=>rnd(.06,.22),tilt:1,sink:.03,maxDist:90});
    for(let v=0;v<3;v++){const bp=scatter(110,(x,z,h)=>h>2&&h<28&&slope(x,z)<.7&&(fbm(x*.03,z*.03+9)>.45||shadeAt(x,z)>.1)&&pathD(x,z)>2.2);
