@@ -21,7 +21,7 @@ for(const [S,s] of SIDES){Object.assign(UALMAP,{[S+'Shoulder']:'clavicle_'+s,[S+
 
 async function run(){
   const [H,U,R,...MX]=await Promise.all([load('../public/hero.glb'),load('./ual.glb'),load('./ual_rm.glb'),
-    ...['Falling_Idle','Falling_To_Landing','Hanging_Idle','Male_Sitting_Pose'].map(n=>loadF('./mx/'+n+'.fbx').then(o=>(o.userData.nm=n,o)))]);
+    ...['Falling_Idle','Falling_To_Landing','Hanging_Idle','Male_Sitting_Pose','Start_Walking','Walking','Stop_Walking','Swimming','Treading_Water','Swimming_To_Edge'].map(n=>loadF('./mx/'+n+'.fbx').then(o=>(o.userData.nm=n,o)))]);
   const T={};H.scene.traverse(o=>{if(o.isBone){const m=o.name.match(/mixamorig:?([A-Za-z0-9]+?)_\d+$/);if(m&&!T[m[1]])T[m[1]]=o}});
   const tm=H.scene;tm.updateMatrixWorld(true);
   const v=new THREE.Vector3();T.Head.getWorldPosition(v);tm.scale.setScalar(EYE/(v.y+.0075));tm.updateMatrixWorld(true);
@@ -41,7 +41,7 @@ async function run(){
   const info={};
 
   /* one source skeleton: S(name) gives its bone for a canonical name */
-  function retarget(sm,S,clips,names,keepRootY=true){
+  function retarget(sm,S,clips,names,keepRootY=true,keepXZ=true){
     sm.updateMatrixWorld(true);
     const bindW={};for(const n of ['Hips','Spine','Spine1','Spine2','Neck','Head'])bindW[n]=wq(S('Hips')&&S(n));
     const sHip0=wp(S('Hips'));
@@ -54,7 +54,7 @@ async function run(){
     const pair=(tb,tc,sb,sc)=>{const B=T[tb],C=T[tc],SB=S(sb),SC=S(sc);if(B&&C&&SB&&SC)aim(B,C,dirS(SB,SC,d))};
     function match(){
       for(const [b,r] of TREST){b.quaternion.copy(r.q);b.position.copy(r.p)}tm.updateMatrixWorld(true);sm.updateMatrixWorld(true);
-      const dp=wp(S('Hips')).sub(sHip0).multiplyScalar(k).applyQuaternion(RQ);if(!keepRootY)dp.y=0;
+      const dp=wp(S('Hips')).sub(sHip0).multiplyScalar(k).applyQuaternion(RQ);if(!keepRootY)dp.y=0;if(!keepXZ){dp.x=0;dp.z=0}
       const hp=tHip0.clone().add(dp);T.Hips.position.copy(T.Hips.parent.worldToLocal(hp));T.Hips.updateMatrixWorld(true);
       for(const n of ['Hips','Spine','Spine1','Spine2','Neck','Head']){const D=wq(S(n)).multiply(bindW[n].clone().invert());D.premultiply(RQ).multiply(RQi);setWorld(T[n],D.multiply(tRestW[n].clone()))}
       for(const [X] of SIDES){
@@ -64,8 +64,12 @@ async function run(){
         for(const F of ['Thumb','Index','Middle','Ring','Pinky'])for(let i=1;i<=3;i++)pair(X+'Hand'+F+i,X+'Hand'+F+(i+1),X+'Hand'+F+i,X+'Hand'+F+(i+1));
         pair(X+'UpLeg',X+'Leg',X+'UpLeg',X+'Leg');pair(X+'Leg',X+'Foot',X+'Leg',X+'Foot');pair(X+'Foot',X+'ToeBase',X+'Foot',X+'ToeBase')}}
     const mixer=new THREE.AnimationMixer(sm),out=[],r4=x=>Math.round(x*1e4)/1e4;
+    const speeds={};
     for(const clip of clips){const nm=names[clip.name]||names['*'];if(!nm)continue;
       mixer.stopAllAction();const act=mixer.clipAction(clip);act.reset().play();
+      /* ground speed from the hips' travel over the clip (the clip itself is made in place) */
+      mixer.setTime(0);sm.updateMatrixWorld(true);const h0=wp(S('Hips'));mixer.setTime(clip.duration-1e-4);sm.updateMatrixWorld(true);const h1=wp(S('Hips'));
+      speeds[nm]=+(Math.hypot(h1.x-h0.x,h1.z-h0.z)*k/clip.duration).toFixed(3);
       const n=Math.max(2,Math.round(clip.duration*FPS)+1),times=[],Q=new Map(TRK.map(b=>[b,[]])),HP=[];
       for(let i=0;i<n;i++){const t=Math.min(clip.duration,i/FPS);mixer.setTime(t);match();times.push(r4(t));
         for(const b of TRK){const q=b.quaternion,A=Q.get(b),L=A.length;let s=1;if(L&&(q.x*A[L-4]+q.y*A[L-3]+q.z*A[L-2]+q.w*A[L-1])<0)s=-1;A.push(r4(q.x*s),r4(q.y*s),r4(q.z*s),r4(q.w*s))}
@@ -76,19 +80,20 @@ async function run(){
         kept.push(t)}
       out.push(THREE.AnimationClip.toJSON(new THREE.AnimationClip(nm,clip.duration,kept)));act.stop()}
     info[names['*']||Object.values(names)[0]]={flip,k,hip:sHip0.toArray()};
-    return {out,k}}
+    return {out,k,speeds}}
 
   /* UAL */
   const UB={};U.scene.traverse(o=>UB[o.name]=o);
-  const NAMES={Idle_Loop:'idle',Walk_Loop:'walk',Jog_Fwd_Loop:'jog',Sprint_Loop:'sprint',Swim_Fwd_Loop:'swim',Swim_Idle_Loop:'tread',Jump_Start:'jumpStart',Jump_Loop:'jumpLoop',Jump_Land:'land'};
+  const NAMES={Idle_Loop:'idle',Jog_Fwd_Loop:'jog',Sprint_Loop:'sprint',Jump_Start:'jumpStart',Jump_Loop:'jumpLoop',Jump_Land:'land'};
   const u=retarget(U.scene,n=>UB[UALMAP[n]],U.animations,NAMES);
   const speed={};for(const clip of R.animations){const tr=clip.tracks.find(t=>/^root\.position$/.test(t.name));const nm=NAMES[clip.name];if(!tr||!nm)continue;
     const vv=tr.values,L=vv.length;const ws=new THREE.Vector3();R.scene.getObjectByName('root').parent.getWorldScale(ws);
     speed[nm]=+(Math.hypot((vv[L-3]-vv[0])*ws.x,(vv[L-2]-vv[1])*ws.y,(vv[L-1]-vv[2])*ws.z)/clip.duration*u.k).toFixed(3)}
   /* Mixamo */
-  const MXN={Falling_Idle:'fallIdle',Falling_To_Landing:'fallLand',Hanging_Idle:'hang',Male_Sitting_Pose:'sit'};
+  const MXN={Falling_Idle:'fallIdle',Falling_To_Landing:'fallLand',Hanging_Idle:'hang',Male_Sitting_Pose:'sit',Start_Walking:'walkStart',Walking:'walk',Stop_Walking:'walkStop',Swimming:'swim',Treading_Water:'tread',Swimming_To_Edge:'swimEdge'};
+  const INPLACE=new Set(['walkStart','walk','walkStop','swim','tread','swimEdge']);
   const mx=[];for(const o of MX){const B={};o.traverse(b=>{const m=b.name.match(/mixamorig\d*:?([A-Za-z0-9]+)$/);if(m&&!B[m[1]])B[m[1]]=b});
     info['clips_'+o.userData.nm]=o.animations.map(c=>[c.name,c.duration]);
-    mx.push(...retarget(o,n=>B[n],o.animations.slice(0,1),{'*':MXN[o.userData.nm]},true).out)}
+    const nm=MXN[o.userData.nm],r=retarget(o,n=>B[n],o.animations.slice(0,1),{'*':nm},true,!INPLACE.has(nm));mx.push(...r.out);if(INPLACE.has(nm))speed[nm]=r.speeds[nm]}
   window.RESULT={info,speed,clips:[...u.out,...mx]}}
 run().catch(e=>{window.RESULT={error:String(e)+e.stack}});

@@ -67,7 +67,7 @@ export function frame(){
       /* the open sea: too rough to swim; if you end up out there, Nila comes to fetch you */
       if(lk===null){const rr=Math.hypot(pl.x,pl.z);if(rr>SEA_R+10){if(!pl.stranded){pl.stranded=true;toast('The open sea is too rough to swim. '+NAME+' is coming for you');callDragon()}pl.vx=pl.vz=0;pl.y=SURF}
        else if(rr>SEA_R){pl.x*=SEA_R/rr;pl.z*=SEA_R/rr;pl.vx*=.3;pl.vz*=.3;if(!pl.seaWarn||T-pl.seaWarn>8){pl.seaWarn=T;toast('The open sea is too rough to swim. Fly out with '+NAME+' (F)')}}}
-      if(pl.stranded){}else{const sub=pl.y<-.45,sc=gear.scoot,spd=sc?(run?24:15):(run?5.4:3.1),dive=sub||pl.pitch<-.32;
+      if(pl.stranded){}else{const sub=pl.y<-.45,sc=gear.scoot,spd=sc?(run?24:15):(run?3.8:2.1),dive=sub||pl.pitch<-.32;
       const cp=dive?Math.cos(pl.pitch):1,spv=dive?Math.sin(pl.pitch):0;
       const tvx=(-sy*mz*cp+cy*mx)*spd,tvz=(-cy*mz*cp-sy*mx)*spd;let tvy=mz*spv*spd+((up?1:0)-(down?1:0))*spd*.85;
       if(sub&&!up&&!down&&Math.abs(mz)<.1)tvy+=.12;
@@ -80,7 +80,7 @@ export function frame(){
       if(pl.y>surf){pl.y=surf;pl.vy=Math.min(pl.vy,0)}
       pl.ground=false;pl.bob+=dt*(len>.1?3:1.4);}
     }else{
-      const sp=(run?9:4.2)*dt;pl.vx=pl.vz=0;
+      const sp=(run?9:2.1)*dt;pl.vx=pl.vz=0;
       let nx=pl.x+(-sy*mz+cy*mx)*sp,nz=pl.z+(-cy*mz-sy*mx)*sp;if(Math.hypot(nx,nz)>WORLD_R){nx=pl.x;nz=pl.z}
       pl.x=nx;pl.z=nz;pushOut(pl,.45);pushProps(pl,.32);
       const hh=H(pl.x,pl.z),onj=onJetty(pl.x,pl.z)&&pl.y>=deck-.4;let sf=Math.max(surfaceBelow(pl.x,pl.z,pl.y-1.1),propBelow(pl.x,pl.z,pl.y-1.1));

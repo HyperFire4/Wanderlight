@@ -113,7 +113,7 @@ function setup(g){model=g.scene;scene.add(holder);tilt.add(model);
   swordToBack();
   HERO.holder=holder;HERO.ready=true;play('idle',0);
   fetch('./hero_anims.json').then(r=>r.json()).then(j=>{HERO.speed=j.speed;for(const c of j.clips){const clip=THREE.AnimationClip.parse(c);
-      const a=mixer.clipAction(clip);if(/^(jumpStart|land)$/.test(clip.name)){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}
+      const a=mixer.clipAction(clip);if(/^(jumpStart|land|walkStart|walkStop|swimEdge)$/.test(clip.name)){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}
       const old=HERO.act[clip.name];HERO.act[clip.name]=a;if(old&&cur===old){HERO.state='';play(clip.name,.2)}}HERO.mocap=true}).catch(e=>console.error('hero anims',e))}
 
 /* the sword goes on his back, hilt up over the right shoulder, blade flat against the back */
@@ -135,7 +135,7 @@ function swordToBack(){const sw=model.getObjectByName('Sword');if(!sw)return;let
   B.Spine2.attach(sw);HERO.sword=sw}
 
 function play(n,fade=.2){const a=HERO.act[n];if(!a||HERO.state===n)return;const prev=cur;HERO.state=n;cur=a;
-  a.enabled=true;a.reset();if(n==='jumpStart'&&HERO.mocap)a.time=.03;a.setEffectiveTimeScale(1);a.setEffectiveWeight(1);a.play();if(prev&&fade>0)prev.crossFadeTo(a,fade,false);else if(prev)prev.stop()}
+  a.enabled=true;a.reset();if(n==='jumpStart'&&HERO.mocap)a.time=.03;if(n==='walkStart')a.time=.75;if(n==='walkStop')a.time=1;if(n==='swimEdge')a.time=2.5;a.setEffectiveTimeScale(1);a.setEffectiveWeight(1);a.play();if(prev&&fade>0)prev.crossFadeTo(a,fade,false);else if(prev)prev.stop()}
 
 /* ---------- two-bone IK: put a hand (or foot) on a target, elbow (or knee) bent toward a pole ---------- */
 const _ia=new THREE.Vector3(),_ib=new THREE.Vector3(),_ic=new THREE.Vector3(),_it=new THREE.Vector3(),_id=new THREE.Vector3(),_ip=new THREE.Vector3(),_ie=new THREE.Vector3();
@@ -154,7 +154,7 @@ function charDir(x,y,z,out){holder.getWorldQuaternion(_hq);return out.set(x,y,z)
 
 /* ---------- each frame ---------- */
 const last={x:0,y:0,z:0},rf={p:new THREE.Vector3(),q:new THREE.Quaternion()},qY=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
-let face=0,air=0,jumpT=9,wasGround=true,spd=0,tiltX=0,headHidden=false,fallV=0,footLift=0;
+let face=0,air=0,jumpT=9,wasGround=true,spd=0,tiltX=0,headHidden=false,fallV=0,footLift=0,waterOff=0;
 const palm=(h,m,out)=>{h.getWorldPosition(out);m.getWorldPosition(_ib);return out.lerp(_ib,.55)};
 const _g1=new THREE.Vector3(),_g2=new THREE.Vector3(),_pole=new THREE.Vector3(),_hp=new THREE.Vector3();
 export function toggleHeroView(){HERO.view=HERO.view==='first'?'third':'first';try{localStorage.setItem('wl.view',HERO.view)}catch(e){}return HERO.view}
@@ -174,7 +174,10 @@ export function updateHero(dt){if(!HERO.ready)return;
   else if(pl.swim){const deep=pl.y<(pl.surf??.35)-.55;
     if(gear.scoot){st='scoot';tx=clamp(1.38-pl.pitch,.3,2.6);yOff=-.12}
     else if(M){/* the captured swim and tread are placed relative to the water line */
-      anchor='water';st=moving?'swim':'tread';if(deep){tx=moving?clamp(-pl.pitch,-1.3,1.3):0;yOff=pl.y-(pl.surf??.35)-.1}}
+      anchor='water';st=moving?'swim':'tread';if(deep){tx=moving?clamp(-pl.pitch,-1.3,1.3):0;yOff=pl.y-(pl.surf??.35)-.1}
+      /* at a bank or ledge: swim up to it and hold on */
+      else if(spd<.7&&HERO.act.swimEdge){const wl=(pl.surf??.35)-.35,fx=-Math.sin(pl.yaw),fz=-Math.cos(pl.yaw);let hi=-1e9;
+        for(const r of[.8,1.3]){const x=pl.x+fx*r,z=pl.z+fz*r;hi=Math.max(hi,groundH(x,z),surfaceBelow(x,z,wl+1.5))}if(hi>wl-.4)st='swimEdge'}}
     else if(deep){st=moving?'dive':'tread';tx=moving?clamp(1.4-pl.pitch,.25,2.7):.15;yOff=moving?-.25:0}
     else{st=moving?'swim':'tread';tx=moving?1.2:.1;yOff=moving?-.22:0}}
   else{if(!pl.ground)fallV=Math.min(fallV,vy);
@@ -185,12 +188,17 @@ export function updateHero(dt){if(!HERO.ready)return;
     if(jumpT<(M?.45:.75))st=M?'jumpStart':'jump';
     else if(!pl.ground&&air>.22)st=M?(air>.75&&vy<-5&&HERO.act.fallIdle?'fallIdle':'jumpLoop'):'fall';
     else if(HERO.landT>0){HERO.landT-=dt;st=HERO.landBig?'fallLand':'land'}
-    else if(moving)st=!M?(spd<2.6?'walk':'run'):spd<2.4?'walk':spd<7?'jog':'sprint'}
+    else if(moving)st=!M?(spd<2.6?'walk':'run'):spd<3.3?'walk':spd<7.5?'jog':'sprint';
+    /* setting off from standing, and coming to a stop from a walk */
+    if(M&&HERO.act.walkStart){if(st==='walk'&&(HERO.state==='idle'||HERO.state==='walkStop'))HERO.startT=.5;
+      if(st==='idle'&&(HERO.state==='walk'||HERO.state==='walkStart'))HERO.stopT=.95;
+      if(st==='walk'&&HERO.startT>0){HERO.startT-=dt;st='walkStart'}else HERO.startT=0;
+      if(st==='idle'&&HERO.stopT>0){HERO.stopT-=dt;st='walkStop'}else if(st!=='idle')HERO.stopT=0}}
   play(st,/^(land|jump|jumpStart|fallLand)$/.test(st)?.1:/^(jumpLoop|fallIdle)$/.test(st)?.3:.22);
   /* match the stride to the ground speed */
   if(cur){let ts=1;const V=HERO.speed||{};if(st==='walk')ts=clamp(spd/(V.walk||1.5),.6,M?2.1:1.8);else if(st==='run')ts=clamp(spd/4.4,.85,1.75);
     else if(st==='jog')ts=clamp(spd/(V.jog||6.2),.78,1.25);else if(st==='sprint')ts=clamp(spd/(V.sprint||9.6),.75,1.3);else if(st==='land')ts=HERO.landTs||1.6;else if(st==='jumpStart')ts=1.3;
-    else if(st==='swim'||st==='dive')ts=clamp(spd/(M?(V.swim||2.5):2.2),.7,1.6);else if(st==='scoot')ts=clamp(spd/8,.6,2.2);else if(st==='fallLand')ts=1.15;
+    else if(st==='swim'||st==='dive')ts=clamp(spd/(M?(V.swim||2.5):2.2),.8,M?2.4:1.6);else if(st==='walkStart')ts=1.6;else if(st==='walkStop')ts=1.3;else if(st==='scoot')ts=clamp(spd/8,.6,2.2);else if(st==='fallLand')ts=1.15;
     if(first&&/^(walk|run|jog|sprint)$/.test(st)){const fw=-Math.sin(pl.yaw)*vx-Math.cos(pl.yaw)*vz;if(fw<-.5)ts=-ts}cur.setEffectiveTimeScale(ts)}
   mixer.update(dt);
   /* place the body */
@@ -208,8 +216,12 @@ export function updateHero(dt){if(!HERO.ready)return;
       ik(B[S+'Arm'],B[S+'ForeArm'],B[S+'Hand'],holder.localToWorld(_g1.set(sg*.17,.04,.42)),holder.localToWorld(_pole.set(sg*.8,.1,-.3)))}}
   else if(holder.parent!==scene)scene.add(holder);
   if(seated){}
-  else if(anchor==='water'){holder.position.set(pl.x,(pl.surf??.35)-.35+yOff,pl.z);holder.quaternion.setFromAxisAngle(_a.set(0,1,0),face);
+  else if(anchor==='water'){const base=(pl.surf??.35)-.35+yOff;holder.position.set(pl.x,base+waterOff,pl.z);holder.quaternion.setFromAxisAngle(_a.set(0,1,0),face);
     tilt.rotation.set(tiltX,0,0);tilt.position.set(0,0,0);model.position.set(-eyeRest.x,0,-eyeRest.z);
+    /* keep his hips at the right depth for the stroke (back just under the surface swimming, chest-deep treading),
+       eased so the stroke's own bob still shows */
+    holder.updateMatrixWorld(true);B.Hips.getWorldPosition(_hp);const hd=st==='swim'?-.12:st==='swimEdge'?-.1:.05;
+    waterOff+=(base+hd-_hp.y)*Math.min(1,dt*3);
     /* first person in the water: slide the body so his head sits just behind and below the camera, wherever the stroke puts it */
     if(first){holder.updateMatrixWorld(true);headBone.getWorldPosition(_c);const fx=-Math.sin(pl.yaw),fz=-Math.cos(pl.yaw);
       holder.position.x+=pl.x-fx*.28-_c.x;holder.position.y+=pl.y-.18-_c.y;holder.position.z+=pl.z-fz*.28-_c.z}}
