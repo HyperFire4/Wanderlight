@@ -9,7 +9,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {scene,camera} from './scene.js';
 import {pl,started} from './player.js';
 import {gear,GRIPS,setGlideHands} from './gear.js';
-import {ride,riderFrame,dragonBack} from './dragon.js';
+import {ride,MOUNT,spikesForRider} from './dragon.js';
 import {pushOut,surfaceBelow} from './solids.js';
 import {groundH} from './terrain.js';
 import {clamp} from './util.js';
@@ -195,14 +195,19 @@ export function updateHero(dt){if(!HERO.ready)return;
   mixer.update(dt);
   /* place the body */
   tiltX+=(tx-tiltX)*Math.min(1,dt*5);
-  /* on Nila: sitting straight on her back (the seat point is found on her body, see dragonBack) */
-  if(anchor==='seat'&&riderFrame(rf.p,rf.q)){dragonBack(rf.p,rf.q);holder.position.copy(rf.p);holder.quaternion.copy(rf.q).multiply(qY);tilt.rotation.set(0,0,0);tilt.position.set(0,0,0);model.position.set(-hipsRest.x,-hipsRest.y,-hipsRest.z);
-    /* hip joint ~9 cm above her back, whatever height the sitting clip puts it at */
-    holder.updateMatrixWorld(true);B.Hips.getWorldPosition(_hp);holder.worldToLocal(_hp);model.position.y-=_hp.y-.09;model.position.z-=_hp.z;holder.updateMatrixWorld(true);
-    /* legs astride, hugging her sides; hands resting on her back in front */
+  /* on Nila: he is parented to the seat on her spine bone, so the two move as one model */
+  const seated=anchor==='seat'&&MOUNT.obj;spikesForRider(!!seated);
+  if(seated){if(holder.parent!==MOUNT.obj){MOUNT.obj.add(holder)}
+    holder.position.set(0,0,0);holder.quaternion.identity();tilt.rotation.set(0,0,0);tilt.position.set(0,0,0);model.position.set(-hipsRest.x,-hipsRest.y,-hipsRest.z);
+    /* hip joint ~10 cm above her back, whatever height the sitting clip puts it at */
+    holder.updateMatrixWorld(true);B.Hips.getWorldPosition(_hp);holder.worldToLocal(_hp);model.position.y-=_hp.y-.1;model.position.z-=_hp.z;model.position.x-=_hp.x;holder.updateMatrixWorld(true);
+    /* astride: knees out round her flanks, feet tucked against her sides; hands on her back just ahead */
+    const w=MOUNT.half;
     for(const [S,sg] of [['Left',1],['Right',-1]]){
-      ik(B[S+'UpLeg'],B[S+'Leg'],B[S+'Foot'],charPt(B.Hips,sg*.42,-.62,.22,_g1),charPt(B[S+'Leg'],sg*.5,.2,.9,_pole));
-      ik(B[S+'Arm'],B[S+'ForeArm'],B[S+'Hand'],charPt(B.Hips,sg*.2,.02,.42,_g1),charPt(B[S+'ForeArm'],sg*.7,-.3,-.4,_pole))}}
+      ik(B[S+'UpLeg'],B[S+'Leg'],B[S+'Foot'],holder.localToWorld(_g1.set(sg*(w+.06),-.72,-.05)),holder.localToWorld(_pole.set(sg*(w+.9),-.1,.9)));
+      ik(B[S+'Arm'],B[S+'ForeArm'],B[S+'Hand'],holder.localToWorld(_g1.set(sg*.17,.04,.42)),holder.localToWorld(_pole.set(sg*.8,.1,-.3)))}}
+  else if(holder.parent!==scene)scene.add(holder);
+  if(seated){}
   else if(anchor==='water'){holder.position.set(pl.x,(pl.surf??.35)-.35+yOff,pl.z);holder.quaternion.setFromAxisAngle(_a.set(0,1,0),face);
     tilt.rotation.set(tiltX,0,0);tilt.position.set(0,0,0);model.position.set(-eyeRest.x,0,-eyeRest.z);
     /* first person in the water: slide the body so his head sits just behind and below the camera, wherever the stroke puts it */

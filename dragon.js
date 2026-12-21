@@ -108,7 +108,7 @@ function makeWalk(run){const P=run.duration/10,N=32,dt=P/N,ip={};
     tracks.push(isQ?new THREE.QuaternionKeyframeTrack(tr.name,times,vals):new THREE.VectorKeyframeTrack(tr.name,times,vals))}
   return new THREE.AnimationClip('walking',P,tracks)}
 /* ---------- the animated model: "Demon_dragon" by endlessvoidmc (CC BY 4.0), recoloured red, gold and black ---------- */
-const GLB={ready:false,loading:null,root:null,mixer:null,act:{},cur:null,seatBone:null,scale:32};
+export const GLB={ready:false,loading:null,root:null,mixer:null,act:{},cur:null,seatBone:null,scale:32};
 export function loadDragonModel(){if(GLB.loading)return GLB.loading;
   GLB.loading=new Promise(res=>{const l=new GLTFLoader();l.setMeshoptDecoder(MeshoptDecoder);
     l.load('./nila.glb',g=>{try{const m=g.scene,S=GLB.scale;m.scale.setScalar(S);m.rotation.y=Math.PI;m.position.y=-BODY_H;
@@ -121,7 +121,7 @@ export function loadDragonModel(){if(GLB.loading)return GLB.loading;
           for(let i=0;i<t.values.length;i+=3){t.values[i+1]-=dy;t.values[i+2]-=dz}}
         const runClip=clips.find(c=>c.name==='running');if(runClip){try{clips.push(makeWalk(runClip))}catch(e){console.error('walk',e)}}
         GLB.mixer=new THREE.AnimationMixer(m);for(const c of clips)GLB.act[c.name]=GLB.mixer.clipAction(c);
-        grp.add(m);GLB.root=m;GLB.ready=true;measureFeet();
+        grp.add(m);GLB.root=m;GLB.ready=true;measureFeet();makeMount();
         for(const o of [tube,spikes,head])o.visible=false;for(const w of wings){w.mem.visible=false;w.claw.visible=false;w.bones.forEach(b=>b.visible=false)}
         for(const l of legs){l.foot.visible=false;l.b.forEach(b=>b.visible=false)}
       }catch(e){console.error(e)}res()},undefined,e=>{console.error('dragon model',e);res()})});
@@ -129,6 +129,24 @@ export function loadDragonModel(){if(GLB.loading)return GLB.loading;
 /* where her four feet stand, in her own frame: hind feet and the wing-hands she walks on */
 const FB=[];
 let FEET=[{x:-1.6,z:1.4,f:0},{x:1.6,z:1.4,f:0},{x:-2.2,z:-2.4,f:1},{x:2.2,z:-2.4,f:1}];
+/* ---------- the rider's seat, fixed to a bone in her back so rider and dragon move as one ----------
+   Measured once in her idle pose: the top of her back just behind the neck, and how wide she is where his legs go.
+   The mount's frame matches the rider's: +x his left, +y up, +z forward. */
+export const MOUNT={obj:null,half:.55,spikes:[]};
+const SEAT_Z=-1.82;
+function makeMount(){try{grp.updateMatrixWorld(true);const rc=new THREE.Raycaster(),q=grp.getWorldQuaternion(new THREE.Quaternion());
+  const W=v=>grp.localToWorld(v.clone()),dn=new THREE.Vector3(0,-1,0).applyQuaternion(q);
+  const topAt=(x,z)=>{rc.set(W(new THREE.Vector3(x,20,z)),dn);rc.far=60;let best=null;for(const h of rc.intersectObject(GLB.root,true)){const y=grp.worldToLocal(h.point.clone()).y;if(y<1.2&&(best===null||y>best))best=y}return best};
+  /* the body surface beside the spine (the centre line has spikes) */
+  const ys=[-.16,.16].map(x=>topAt(x,SEAT_Z)).filter(y=>y!==null),top=ys.length?Math.max(...ys):-.2;
+  const side=sg=>{rc.set(W(new THREE.Vector3(sg*20,top-.38,SEAT_Z)),new THREE.Vector3(-sg,0,0).applyQuaternion(q));rc.far=40;const h=rc.intersectObject(GLB.root,true).find(h=>Math.abs(grp.worldToLocal(h.point.clone()).x)<1.2);return h?Math.abs(grp.worldToLocal(h.point.clone()).x):.55};
+  MOUNT.half=Math.min(.75,Math.max(.35,(side(1)+side(-1))/2));
+  let bone=null,bd=1e9;GLB.root.traverse(o=>{if(o.isBone&&/^spine_0/.test(o.name)){const p=grp.worldToLocal(o.getWorldPosition(new THREE.Vector3()));const d=Math.abs(p.z-SEAT_Z);if(d<bd){bd=d;bone=o}}
+    if(o.isBone&&/^spineSpike_0[12]/.test(o.name))MOUNT.spikes.push(o)});
+  const m=new THREE.Object3D();m.position.copy(W(new THREE.Vector3(0,top,SEAT_Z)));m.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI));
+  scene.add(m);m.updateMatrixWorld(true);bone.attach(m);MOUNT.obj=m;MOUNT.top=top}catch(e){console.error('mount',e)}}
+/* fold the back spikes under the rider while he's on */
+let spikesDown=false;export function spikesForRider(on){if(on===spikesDown)return;spikesDown=on;for(const b of MOUNT.spikes)b.scale.setScalar(on?.08:1)}
 function measureFeet(){try{const a=GLB.act.idle;if(a){a.play();GLB.mixer.update(0)}grp.updateMatrixWorld(true);const out=[],v=new THREE.Vector3();FB.length=0;
   GLB.root.traverse(o=>{if(!o.isBone)return;const m=o.name.match(/^([lr])_(ball|hand)(?![A-Za-z])/);if(!m)return;o.getWorldPosition(v);grp.worldToLocal(v);out.push({x:v.x,z:v.z,f:m[2]==='hand'?1:0});FB.push({b:o,f:m[2]==='hand'?1:0,l:v.x<0})});
   if(out.length===4)FEET=out}catch(e){console.error(e)}}

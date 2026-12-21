@@ -27,7 +27,7 @@ import {CHUNKS} from './helpers.js';
 import {castleState,castleForce} from './castle.js';
 import {CASTLE} from './castleplan.js';
 import {HERO,loadHero,heroCamera} from './hero.js';
-import {setRideH,mountNow} from './dragon.js';
+import {setRideH,mountNow,GLB as DGLB} from './dragon.js';
 import {openGlider} from './gear.js';
 
 export let si=0,ready=false;
@@ -47,4 +47,4 @@ build();
 $('go').onclick=()=>{if(!ready)return;endCinematic();$('sheetBg').classList.remove('open');setStarted(true);notifyStarted();$('start').classList.add('gone');
   ['hud','hint','clock','map'].forEach(i=>$(i).classList.remove('hidden'));if(MOBILE){$('jump').style.display='block';$('mounts').style.display='block';$('hint').textContent='Left thumb to walk · right thumb to look'}
   startAudio();setTimeout(()=>loadDragonModel(),4000);setTimeout(()=>{if(!uiHidden)$('hint').classList.add('hidden')},9000)};
-window.__wl={PROPS:PROPLIST,HERO,loadHero,setRideH,mountNow,openGlider,loadDragonModel,THREE,pushOut,castleState,castleForce,CASTLE,P,feetGap,gear,surfaceBelow,camera,renderer,scene,dragon:dragonState,callDragon,ride,SKY,SOLIDS,RUINS,reef,SITES,H,P,pl,JET,DIR,setTod:(t,a)=>{setTod(t);if(a){aurora.decided=true;aurora.has=true;aurora.start=0;aurora.v=1}else{aurora.v=0}},stopTime};
+window.__wl={DGLB,PROPS:PROPLIST,HERO,loadHero,setRideH,mountNow,openGlider,loadDragonModel,THREE,pushOut,castleState,castleForce,CASTLE,P,feetGap,gear,surfaceBelow,camera,renderer,scene,dragon:dragonState,callDragon,ride,SKY,SOLIDS,RUINS,reef,SITES,H,P,pl,JET,DIR,setTod:(t,a)=>{setTod(t);if(a){aurora.decided=true;aurora.has=true;aurora.start=0;aurora.v=1}else{aurora.v=0}},stopTime};
